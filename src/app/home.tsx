@@ -2,7 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Animated from 'react-native-reanimated';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { Artwork, Button, Chip, Icon, Message, SearchField, SkeletonRows, text } from '../components/ui.tsx';
+import { Artwork, Button, Chip, Icon, Message, PressableScale, SearchField, SkeletonRows, text } from '../components/ui.tsx';
 import { request, setState, useSession } from '../session.ts';
 import { describeError } from '../spotify/http.ts';
 import { getEditablePlaylists, getMe, type PlaylistMeta } from '../spotify/playlists.ts';
@@ -84,11 +84,12 @@ export default function Home() {
         }
         renderItem={({ item, index }) => (
           <Animated.View entering={enterUp(Math.min(index, 8) * 30)}>
-          <Pressable
+          <PressableScale
+            scale={0.98}
             accessibilityRole="button"
             accessibilityLabel={`${item.name}, ${item.total} tracks`}
             onPress={() => router.push({ pathname: '/playlist/[id]', params: { id: item.id } })}
-            style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.surface }]}
+            style={s.row}
           >
             <Artwork uri={item.image} size={56} seed={item.name} icon="queue-music" />
             <View style={{ flex: 1, marginLeft: space.md }}>
@@ -104,7 +105,7 @@ export default function Home() {
               </View>
             </View>
             <Icon name="chevron-right" size={22} color={colors.textFaint} />
-          </Pressable>
+          </PressableScale>
           </Animated.View>
         )}
       />

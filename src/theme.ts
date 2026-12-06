@@ -1,5 +1,7 @@
 export const colors = {
   bg: '#0A0A0B',
+  /** Opaque card colour (surface on bg) for things that must hide what's behind them. */
+  bgRaised: '#161618',
   surface: 'rgba(255,255,255,0.05)',
   surfaceStrong: 'rgba(255,255,255,0.09)',
   border: 'rgba(255,255,255,0.08)',

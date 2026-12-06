@@ -1,6 +1,7 @@
 import { router, Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initAuth, useSession } from '../session.ts';
 import { colors } from '../theme.ts';
 
@@ -18,7 +19,7 @@ export default function RootLayout() {
   }, [auth, segments]);
 
   return (
-    <>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar style="light" />
       <Stack
         screenOptions={{
@@ -38,6 +39,6 @@ export default function RootLayout() {
         <Stack.Screen name="playlist/[id]/duplicates" options={{ title: 'Duplicates' }} />
         <Stack.Screen name="playlist/[id]/apply" options={{ title: 'Applying', gestureEnabled: false, headerBackVisible: false }} />
       </Stack>
-    </>
+    </GestureHandlerRootView>
   );
 }

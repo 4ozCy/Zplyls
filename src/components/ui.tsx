@@ -2,7 +2,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { Entry } from '../core/types.ts';
 import { CSS_EASE_IN_OUT, CSS_EASE_OUT, enterFade } from '../motion.ts';
@@ -15,6 +15,33 @@ export function Icon({ name, size = 20, color = colors.text }: { name: IconName;
 
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   return <View style={[s.card, style]}>{children}</View>;
+}
+
+/**
+ * Pressable whose content scales down on press-in. Touched often, so it stays near-imperceptible:
+ * 120ms ease-out to 97%, released the same way (interruptible CSS transition, no layout work).
+ */
+export function PressableScale({ style, children, scale = 0.97, ...props }: Omit<PressableProps, 'style' | 'children'> & { style?: StyleProp<ViewStyle>; children: ReactNode; scale?: number }) {
+  const [pressed, setPressed] = useState(false);
+  return (
+    <Pressable
+      pressRetentionOffset={16}
+      {...props}
+      onPressIn={(e) => (setPressed(true), props.onPressIn?.(e))}
+      onPressOut={(e) => (setPressed(false), props.onPressOut?.(e))}
+    >
+      <Animated.View
+        style={[
+          style,
+          { transitionProperty: ['transform', 'opacity', 'backgroundColor'], transitionDuration: '120ms', transitionTimingFunction: CSS_EASE_OUT },
+          props.disabled && { opacity: 0.4 },
+          pressed && { transform: [{ scale }], opacity: 0.9 },
+        ]}
+      >
+        {children}
+      </Animated.View>
+    </Pressable>
+  );
 }
 
 export function Button({
@@ -34,40 +61,26 @@ export function Button({
 }) {
   const primary = kind === 'primary';
   const fg = primary ? colors.accentText : kind === 'danger' ? colors.danger : colors.text;
-  // Feedback on press-in: 3% scale in 120ms, the most a control touched this often should move.
-  const [pressed, setPressed] = useState(false);
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled, busy: !!busy }}
       disabled={disabled || busy}
       onPress={onPress}
-      onPressIn={() => setPressed(true)}
-      onPressOut={() => setPressed(false)}
-      pressRetentionOffset={16}
+      style={[s.button, primary ? s.buttonPrimary : kind === 'danger' ? s.buttonDanger : s.buttonSecondary]}
     >
-      <Animated.View
-        style={[
-          s.button,
-          primary ? s.buttonPrimary : s.buttonSecondary,
-          { transitionProperty: ['transform', 'opacity'], transitionDuration: '120ms', transitionTimingFunction: CSS_EASE_OUT },
-          (disabled || busy) && { opacity: 0.4 },
-          pressed && { transform: [{ scale: 0.97 }], opacity: 0.85 },
-        ]}
-      >
-        {busy ? (
-          <ActivityIndicator color={primary ? colors.accentText : colors.text} />
-        ) : (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-            {icon ? <Icon name={icon} size={20} color={fg} /> : null}
-            <Text style={[s.buttonText, { color: fg }]} numberOfLines={1}>
-              {label}
-            </Text>
-          </View>
-        )}
-      </Animated.View>
-    </Pressable>
+      {busy ? (
+        <ActivityIndicator color={fg} />
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          {icon ? <Icon name={icon} size={20} color={fg} /> : null}
+          <Text style={[s.buttonText, { color: fg }]} numberOfLines={1}>
+            {label}
+          </Text>
+        </View>
+      )}
+    </PressableScale>
   );
 }
 
@@ -256,7 +269,8 @@ export const text = StyleSheet.create({
 const s = StyleSheet.create({
   card: { borderCurve: 'continuous', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.lg },
   button: { minHeight: 50, borderRadius: radius.md, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
-  buttonPrimary: { backgroundColor: colors.accent },
+  buttonPrimary: { backgroundColor: colors.accent, boxShadow: '0 6px 24px rgba(167,243,208,0.18)' },
+  buttonDanger: { backgroundColor: 'rgba(252,165,165,0.08)', borderColor: 'rgba(252,165,165,0.22)', borderWidth: StyleSheet.hairlineWidth },
   buttonSecondary: { backgroundColor: colors.surfaceStrong, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
   buttonText: { fontSize: 16, fontWeight: '600' },
   search: {

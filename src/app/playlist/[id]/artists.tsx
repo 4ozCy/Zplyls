@@ -1,12 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { useMemo, useState, type ReactNode } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { Extrapolation, interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Icon, Message, SearchField, text, type IconName } from '../../../components/ui.tsx';
+import { Button, Card, Icon, Message, PressableScale, SearchField, text, type IconName } from '../../../components/ui.tsx';
 import { artistsIn } from '../../../core/sort.ts';
-import { CSS_EASE_OUT, enterFade, exitFade, reflow } from '../../../motion.ts';
+import { CSS_EASE_OUT, EASE_OUT, enterFade, exitFade, reflow } from '../../../motion.ts';
 import { setState, useSession } from '../../../session.ts';
 import { colors, radius, space } from '../../../theme.ts';
 
@@ -58,9 +60,13 @@ export default function ArtistSelection() {
           <View style={{ padding: space.lg, gap: space.md }}>
             {selected.length ? (
               <Card style={{ padding: space.sm }}>
-                <Text style={[text.label, { margin: space.sm }]}>Priority order</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', margin: space.sm }}>
+                  <Text style={text.label}>Priority order</Text>
+                  <Text style={[text.small, { fontSize: 12 }]}>Swipe left to remove</Text>
+                </View>
                 {selected.map((a, i) => (
-                  <Animated.View key={a.key} entering={enterFade} exiting={exitFade} layout={reflow} style={s.prioRow}>
+                  <Animated.View key={a.key} entering={enterFade} exiting={exitFade} layout={reflow}>
+                  <SwipeToRemove onRemove={() => toggle(a)}>
                     <View style={s.prioBadge}>
                       <Text style={s.prioBadgeText}>{i + 1}</Text>
                     </View>
@@ -70,6 +76,7 @@ export default function ArtistSelection() {
                     <IconButton icon="keyboard-arrow-up" a11y={`Move ${a.name} up`} disabled={i === 0} onPress={() => move(i, -1)} />
                     <IconButton icon="keyboard-arrow-down" a11y={`Move ${a.name} down`} disabled={i === selected.length - 1} onPress={() => move(i, 1)} />
                     <IconButton icon="close" a11y={`Remove ${a.name}`} onPress={() => toggle(a)} />
+                  </SwipeToRemove>
                   </Animated.View>
                 ))}
                 <Animated.View layout={reflow} style={s.prioRow}>
@@ -92,12 +99,13 @@ export default function ArtistSelection() {
         renderItem={({ item }) => {
           const rank = selected.findIndex((x) => x.key === item.key);
           return (
-            <Pressable
+            <PressableScale
+              scale={0.98}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: rank >= 0 }}
               accessibilityLabel={`${item.name}, ${item.count} tracks${rank >= 0 ? `, priority ${rank + 1}` : ''}`}
               onPress={() => toggle(item)}
-              style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.surface }]}
+              style={[s.row, rank >= 0 && { backgroundColor: 'rgba(167,243,208,0.05)' }]}
             >
               {/* Fill fades in 160ms: a small state change touched often, so short and no scale. */}
               <Animated.View
@@ -115,13 +123,74 @@ export default function ArtistSelection() {
               <View style={s.count}>
                 <Text style={s.countText}>{item.count}</Text>
               </View>
-            </Pressable>
+            </PressableScale>
           );
         }}
       />
       <View style={[s.footer, { paddingBottom: space.lg + insets.bottom }]}>
         <Button icon={selected.length ? 'visibility' : undefined} label={selected.length ? `Preview (${selected.length} selected)` : 'Select an artist'} onPress={preview} disabled={!selected.length} />
       </View>
+    </View>
+  );
+}
+
+const SWIPE_COMMIT = 96;
+
+// Where a flick would come to rest if it kept decelerating (decides commit by intent, not distance).
+function project(velocity: number) {
+  'worklet';
+  return ((velocity / 1000) * 0.998) / (1 - 0.998);
+}
+
+/** Swipe left to remove. The ✕ button stays as the accessible / discoverable path. */
+function SwipeToRemove({ onRemove, children }: { onRemove: () => void; children: ReactNode }) {
+  const { width } = useWindowDimensions();
+  const x = useSharedValue(0);
+  const start = useSharedValue(0);
+
+  const pan = usePanGesture({
+    activeOffsetX: [-12, 12], // declare the axis so vertical scrolling still wins
+    failOffsetY: [-10, 10],
+    onActivate: () => {
+      start.set(x.get()); // grabbing mid-spring continues from where the row is
+    },
+    onUpdate: (e) => {
+      const next = start.get() + e.translationX;
+      x.set(next > 0 ? next * 0.15 : next); // rightward resists: nothing there
+    },
+    onDeactivate: (e) => {
+      if (x.get() + project(e.velocityX) < -SWIPE_COMMIT) {
+        x.set(withTiming(-width, { duration: 200, easing: EASE_OUT }, (done) => done && scheduleOnRN(onRemove)));
+      } else {
+        x.set(withSpring(0, { duration: 300, dampingRatio: 1, velocity: e.velocityX }));
+      }
+    },
+  });
+
+  // One tick when the swipe crosses the commit line, either way.
+  useAnimatedReaction(
+    () => x.get() < -SWIPE_COMMIT,
+    (armed, prev) => {
+      if (prev !== null && armed !== prev) scheduleOnRN(Haptics.selectionAsync);
+    },
+  );
+
+  const rowStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
+  const behindStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(x.get(), [-SWIPE_COMMIT, -16], [1, 0], Extrapolation.CLAMP),
+    transform: [{ scale: interpolate(x.get(), [-SWIPE_COMMIT, -24], [1, 0.6], Extrapolation.CLAMP) }],
+  }));
+
+  return (
+    <View style={{ borderRadius: radius.sm, overflow: 'hidden' }}>
+      <View style={s.behind}>
+        <Animated.View style={behindStyle}>
+          <Icon name="delete-outline" size={22} color={colors.danger} />
+        </Animated.View>
+      </View>
+      <GestureDetector gesture={pan}>
+        <Animated.View style={[s.prioRow, { backgroundColor: colors.bgRaised }, rowStyle]}>{children}</Animated.View>
+      </GestureDetector>
     </View>
   );
 }
@@ -148,5 +217,6 @@ const s = StyleSheet.create({
   countText: { color: colors.textDim, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
   prioName: { flex: 1, color: colors.text, fontSize: 15 },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
+  behind: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(252,165,165,0.12)', alignItems: 'flex-end', justifyContent: 'center', paddingRight: space.lg },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.lg, backgroundColor: 'rgba(10,10,11,0.94)', borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
 });

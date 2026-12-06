@@ -1,8 +1,8 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
-import { Artwork, Button, Chip, Icon, Message, ProgressBar, SearchField, Segmented, SkeletonRows, TRACK_ROW_HEIGHT, TrackRow, text, type IconName } from '../../../components/ui.tsx';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { Artwork, Button, Chip, Icon, Message, PressableScale, ProgressBar, SearchField, Segmented, SkeletonRows, TRACK_ROW_HEIGHT, TrackRow, text, type IconName } from '../../../components/ui.tsx';
 import { planDedupe } from '../../../core/dedupe.ts';
 import { artistsIn } from '../../../core/sort.ts';
 import { enterUp } from '../../../motion.ts';
@@ -58,6 +58,21 @@ export default function PlaylistDetails() {
     );
   }, [entries, query, scope]);
 
+  // Scroll drives the hero (parallax + fade) and fades the header title in once the hero's name is gone.
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => scrollY.set(e.contentOffset.y));
+  const heroStyle = useAnimatedStyle(() => {
+    const y = scrollY.get();
+    return {
+      opacity: interpolate(y, [0, 150], [1, 0], Extrapolation.CLAMP),
+      transform: [{ translateY: y > 0 ? y * 0.35 : 0 }, { scale: interpolate(y, [-120, 0, 150], [1.06, 1, 0.96], Extrapolation.CLAMP) }],
+    };
+  });
+  const titleStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.get(), [100, 150], [0, 1], Extrapolation.CLAMP),
+    transform: [{ translateY: interpolate(scrollY.get(), [100, 150], [6, 0], Extrapolation.CLAMP) }],
+  }));
+
   const extraCopies = useMemo(() => planDedupe(entries ?? []).extras.length, [entries]);
   const artistCount = useMemo(() => artistsIn(entries ?? []).length, [entries]);
 
@@ -81,8 +96,11 @@ export default function PlaylistDetails() {
     );
 
   return (
-    <FlatList
+    <Animated.FlatList
       data={visible}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      keyboardShouldPersistTaps="handled"
       keyExtractor={(e) => String(e.pos)}
       getItemLayout={(_, i) => ({ length: TRACK_ROW_HEIGHT, offset: TRACK_ROW_HEIGHT * i, index: i })}
       initialNumToRender={15}
@@ -91,8 +109,16 @@ export default function PlaylistDetails() {
       renderItem={({ item }) => <TrackRow entry={item} index={item.pos} />}
       ListHeaderComponent={
         <View style={{ padding: space.lg, gap: space.md }}>
-          <Stack.Screen options={{ title: '' }} />
-          <Animated.View entering={enterUp()} style={[s.hero, { backgroundColor: tint(playlist.name).soft }]}>
+          <Stack.Screen
+            options={{
+              headerTitle: () => (
+                <Animated.Text style={[{ color: colors.text, fontSize: 17, fontWeight: '600', maxWidth: 240 }, titleStyle]} numberOfLines={1}>
+                  {playlist.name}
+                </Animated.Text>
+              ),
+            }}
+          />
+          <Animated.View entering={enterUp()} style={[s.hero, { backgroundColor: tint(playlist.name).soft }, heroStyle]}>
             <Artwork uri={playlist.image} size={96} seed={playlist.name} icon="queue-music" />
             <View style={{ flex: 1, gap: space.sm }}>
               <Text style={text.h1} numberOfLines={2} selectable>
@@ -127,12 +153,13 @@ export default function PlaylistDetails() {
             <View style={{ gap: space.sm }}>
               <Text style={text.label}>Saved orders</Text>
               {snapshots.map((snap) => (
-                <Pressable
+                <PressableScale
                   key={snap.savedAt}
+                  scale={0.98}
                   accessibilityRole="button"
                   accessibilityLabel={`Restore order from ${new Date(snap.savedAt).toLocaleString()}`}
                   onPress={() => preview({ mode: 'restore', priorities: [], savedUris: snap.uris, label: 'Restored saved order' })}
-                  style={({ pressed }) => [s.snap, pressed && { backgroundColor: colors.surfaceStrong }]}
+                  style={s.snap}
                 >
                   <Icon name="history" size={20} color={colors.textDim} />
                   <View style={{ flex: 1 }}>
@@ -140,7 +167,7 @@ export default function PlaylistDetails() {
                     <Text style={text.small}>{snap.uris.length} items · tap to preview restore</Text>
                   </View>
                   <Icon name="chevron-right" size={20} color={colors.textFaint} />
-                </Pressable>
+                </PressableScale>
               ))}
             </View>
           ) : null}
@@ -165,21 +192,16 @@ export default function PlaylistDetails() {
 
 function Tile({ icon, label, onPress, disabled, badge }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; badge?: boolean }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [s.tile, pressed && { backgroundColor: colors.surfaceStrong, transform: [{ scale: 0.97 }] }, disabled && { opacity: 0.4 }]}
-    >
+    <View style={{ flex: 1 }}>
+    <PressableScale accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={s.tile}>
       <View>
         <Icon name={icon} size={24} color={badge ? colors.warn : colors.text} />
       </View>
       <Text style={s.tileText} numberOfLines={2}>
         {label}
       </Text>
-    </Pressable>
+    </PressableScale>
+    </View>
   );
 }
 
@@ -187,8 +209,7 @@ const s = StyleSheet.create({
   list: { flex: 1, backgroundColor: colors.bg },
   hero: { flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.lg, borderRadius: radius.lg, borderCurve: 'continuous', borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
   tile: {
-    flex: 1,
-    minHeight: 84,
+    minHeight: 92,
     padding: space.md,
     gap: space.sm,
     justifyContent: 'space-between',

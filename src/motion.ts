@@ -5,7 +5,7 @@ import { cubicBezier, Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, Red
 export const CSS_EASE_OUT = cubicBezier(0.23, 1, 0.32, 1);
 /** On-screen movement (sliding pill). */
 export const CSS_EASE_IN_OUT = cubicBezier(0.77, 0, 0.175, 1);
-const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
 /** Content the user asked for arriving: short rise + fade. Reduced motion keeps only the fade. */
 export const enterUp = (delay = 0) => FadeInDown.duration(250).delay(delay).easing(EASE_OUT).reduceMotion(ReduceMotion.System);
