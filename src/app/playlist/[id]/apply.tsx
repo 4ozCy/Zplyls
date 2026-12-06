@@ -21,7 +21,11 @@ type Phase =
 
 export default function Apply() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [phase, setPhase] = useState<Phase>({ kind: 'checking' });
+  const [phase, setPhase] = useState<Phase>(() => {
+    const { playlist, target } = getState();
+    return playlist?.id === id && target ? { kind: 'checking' } : { kind: 'failed', error: 'Nothing to apply. Go back and preview again.' };
+  });
+  const [canUndo, setCanUndo] = useState(false);
   const [undoing, setUndoing] = useState(false);
   // What Spotify has confirmed, used for undo.
   const confirmed = useRef<{ order: Entry[]; snapshotId: string } | null>(null);
@@ -48,6 +52,7 @@ export default function Apply() {
       setPhase({ kind: 'applying', done, total }),
     );
     confirmed.current = { order: res.order, snapshotId: res.snapshotId };
+    setCanUndo(res.done > 0);
 
     if (res.error) {
       setPhase(
@@ -83,10 +88,7 @@ export default function Apply() {
     if (started.current) return;
     started.current = true;
     const { playlist, entries, target } = getState();
-    if (!playlist || playlist.id !== id || !target) {
-      setPhase({ kind: 'failed', error: 'Nothing to apply. Go back and preview again.' });
-      return;
-    }
+    if (!playlist || playlist.id !== id || !target) return; // initial phase already says so
     original.current = entries;
     (async () => {
       try {
@@ -151,7 +153,7 @@ export default function Apply() {
 
       {!busy && (
         <View style={{ gap: space.sm }}>
-          {(phase.kind === 'success' || phase.kind === 'partial') && !undoing && confirmed.current ? (
+          {(phase.kind === 'success' || phase.kind === 'partial') && !undoing && canUndo ? (
             <Button label="Undo" kind="secondary" onPress={undo} />
           ) : null}
           <Button label="Done" onPress={() => router.dismissTo({ pathname: '/playlist/[id]', params: { id } })} />

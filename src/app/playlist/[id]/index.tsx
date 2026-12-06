@@ -2,7 +2,7 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { Artwork, Button, Message, ProgressBar, SearchField, Segmented, TRACK_ROW_HEIGHT, TrackRow, text } from '../../../components/ui.tsx';
-import { getState, request, setState, useSession, type Plan } from '../../../session.ts';
+import { request, setState, useSession, type Plan } from '../../../session.ts';
 import { describeError } from '../../../spotify/http.ts';
 import { getEntries, getPlaylist } from '../../../spotify/playlists.ts';
 import { loadSnapshots, type Snapshot } from '../../../storage.ts';
@@ -19,8 +19,6 @@ export default function PlaylistDetails() {
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
 
   const load = useCallback(async () => {
-    setError(null);
-    setProgress({ loaded: 0, total: 0 });
     try {
       const meta = await getPlaylist(request, id);
       setProgress({ loaded: 0, total: meta.total });
@@ -36,6 +34,7 @@ export default function PlaylistDetails() {
   // Load when the session doesn't hold this playlist (first open, or cleared after a failed refresh).
   const missing = !playlist;
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount; state is only set after an await
     if (missing) load();
   }, [missing, load]);
 
@@ -60,7 +59,7 @@ export default function PlaylistDetails() {
     router.push({ pathname: '/playlist/[id]/preview', params: { id } });
   };
 
-  if (error) return <Message title="Couldn't load this playlist" body={error} action={<Button label="Try again" kind="secondary" onPress={load} />} />;
+  if (error) return <Message title="Couldn't load this playlist" body={error} action={<Button label="Try again" kind="secondary" onPress={() => (setError(null), load())} />} />;
   if (!playlist || !entries)
     return (
       <View style={{ padding: space.xl, gap: space.md }}>

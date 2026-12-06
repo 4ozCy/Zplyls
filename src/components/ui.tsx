@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import type { Entry } from '../core/types.ts';
 import { colors, radius, space } from '../theme.ts';
@@ -97,7 +97,7 @@ export function Message({ title, body, loading, action }: { title: string; body?
 }
 
 export function ProgressBar({ value }: { value: number }) {
-  const anim = useRef(new Animated.Value(0)).current;
+  const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(anim, { toValue: Math.max(0, Math.min(1, value)), duration: 250, useNativeDriver: false }).start();
   }, [value, anim]);

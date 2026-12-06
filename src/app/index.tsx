@@ -54,7 +54,7 @@ export default function Welcome() {
         </View>
       </Card>
       <Text style={[text.small, { marginTop: space.lg, textAlign: 'center' }]}>
-        You sign in on Spotify's own page. Zplyls never sees your password.
+        You sign in on Spotify’s own page. Zplyls never sees your password.
       </Text>
     </SafeAreaView>
   );

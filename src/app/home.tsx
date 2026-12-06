@@ -15,17 +15,18 @@ export default function Home() {
   const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       const user = await getMe(request);
       setState({ me: user });
       setPlaylists(await getEditablePlaylists(request, user));
+      setError(null);
     } catch (e) {
       setError(describeError(e));
     }
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount; state is only set after an await
     load();
   }, [load]);
 
@@ -64,7 +65,7 @@ export default function Home() {
         }
         ListEmptyComponent={
           error ? (
-            <Message title="Couldn't load playlists" body={error} action={<Button label="Try again" kind="secondary" onPress={load} />} />
+            <Message title="Couldn't load playlists" body={error} action={<Button label="Try again" kind="secondary" onPress={() => (setError(null), load())} />} />
           ) : playlists === null ? (
             <Message title="Loading playlists…" loading />
           ) : (
