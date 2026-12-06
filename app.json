@@ -32,7 +32,16 @@
       "expo-status-bar"
     ],
     "extra": {
-      "spotifyClientId": "963c95a5c8344b4391d715feb24d0fda"
-    }
+      "spotifyClientId": "963c95a5c8344b4391d715feb24d0fda",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "89f0bf21-f865-46bf-bdac-1ff9d229a41e"
+      }
+    },
+    "owner": "zsite"
   }
 }
