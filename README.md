@@ -62,6 +62,17 @@ Expo Go can't be used: Spotify must redirect to `zplyls://callback`, which only 
 - `429` responses wait for `Retry-After`. `5xx` and network errors back off and retry. An expired token is refreshed once.
 - After applying, the app re-reads the playlist and says whether the result matches.
 
+## Removing duplicates
+
+**Check duplicates** on a playlist lists every song that appears more than once (same Spotify track), with the positions of each copy. **Remove extra copies** keeps the first copy where it is and drops the rest.
+
+Spotify's remove endpoint takes song URIs, not positions, so it deletes *every* copy of a song. Zplyls therefore deletes each duplicated song, then adds one copy back at the first copy's position. Consequences, stated before you confirm:
+
+- The kept copy gets a new "date added".
+- Between those two steps the song is briefly absent. If adding it back fails, the app says exactly which songs are missing and offers **Re-add missing songs**.
+- Duplicated local files are left alone, because the API can't add local files back.
+- The order before removal is saved on the phone first. The result is verified by re-reading the playlist.
+
 ## Development
 
 ```sh

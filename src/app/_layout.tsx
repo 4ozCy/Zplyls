@@ -26,7 +26,6 @@ export default function RootLayout() {
           headerTintColor: colors.text,
           headerShadowVisible: false,
           contentStyle: { backgroundColor: colors.bg },
-          animation: 'fade_from_bottom',
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -36,6 +35,7 @@ export default function RootLayout() {
         <Stack.Screen name="playlist/[id]/index" options={{ title: '' }} />
         <Stack.Screen name="playlist/[id]/artists" options={{ title: 'Artist priority' }} />
         <Stack.Screen name="playlist/[id]/preview" options={{ title: 'Preview' }} />
+        <Stack.Screen name="playlist/[id]/duplicates" options={{ title: 'Duplicates' }} />
         <Stack.Screen name="playlist/[id]/apply" options={{ title: 'Applying', gestureEnabled: false, headerBackVisible: false }} />
       </Stack>
     </>

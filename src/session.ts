@@ -45,3 +45,12 @@ export async function signOut() {
 }
 
 setSignedOutListener(() => setState({ auth: 'signedOut', me: null, playlist: null, entries: [], plan: null }));
+
+/** Why the app can't modify this playlist, or null when it can. */
+export function editBlockReason(playlist: PlaylistMeta, me: Me | null, scopes: string[] | null): string | null {
+  if (playlist.ownerId !== me?.id && !playlist.collaborative)
+    return 'You don’t own this playlist and it isn’t collaborative, so Spotify won’t let Zplyls change it.';
+  if (scopes && !['playlist-modify-public', 'playlist-modify-private'].every((s) => scopes.includes(s)))
+    return 'Your Spotify authorization doesn’t include playlist editing. Disconnect in Settings and connect again to grant it.';
+  return null;
+}

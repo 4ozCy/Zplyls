@@ -1,10 +1,13 @@
+import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { Keyframe } from 'react-native-reanimated';
 import { Button, Card, ProgressBar, text } from '../../../components/ui.tsx';
 import { runMoves } from '../../../core/apply.ts';
 import { planMoves } from '../../../core/plan.ts';
 import type { Entry } from '../../../core/types.ts';
+import { enterUp } from '../../../motion.ts';
 import { getState, request, setState } from '../../../session.ts';
 import { describeError } from '../../../spotify/http.ts';
 import { getEntries, getSnapshotId, reorder } from '../../../spotify/playlists.ts';
@@ -108,11 +111,19 @@ export default function Apply() {
     await run(confirmed.current.order, original.current, confirmed.current.snapshotId);
   };
 
+  // One haptic per outcome, as the result card appears. Never the only feedback: the card says it too.
+  useEffect(() => {
+    if (phase.kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (phase.kind === 'partial') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    if (phase.kind === 'failed') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+  }, [phase.kind]);
+
   const busy = phase.kind === 'checking' || phase.kind === 'applying' || phase.kind === 'verifying';
   const what = undoing ? 'Undo' : 'Sort';
 
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
+      <Animated.View key={phase.kind} entering={enterUp()}>
       <Card style={{ gap: space.md }}>
         {phase.kind === 'checking' && <Text style={text.h2}>Checking the playlist hasn’t changed…</Text>}
         {phase.kind === 'applying' && (
@@ -127,6 +138,9 @@ export default function Apply() {
         {phase.kind === 'verifying' && <Text style={text.h2}>Verifying the new order…</Text>}
         {phase.kind === 'success' && (
           <>
+            <Animated.View entering={popIn} style={s.badge}>
+              <Text style={s.badgeText}>✓</Text>
+            </Animated.View>
             <Text style={[text.h2, { color: colors.accent }]}>{what} applied</Text>
             <Text style={text.body}>
               Spotify confirmed all {phase.total} reorder requests.{' '}
@@ -150,6 +164,7 @@ export default function Apply() {
           </>
         )}
       </Card>
+      </Animated.View>
 
       {!busy && (
         <View style={{ gap: space.sm }}>
@@ -166,4 +181,15 @@ export default function Apply() {
   );
 }
 
-const s = StyleSheet.create({ center: { textAlign: 'center' } });
+// Rare success moment, so it gets the delight budget: settle from 0.9 with a touch of overshoot.
+const popIn = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.9 }] },
+  60: { opacity: 1, transform: [{ scale: 1.04 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }] },
+}).duration(380);
+
+const s = StyleSheet.create({
+  center: { textAlign: 'center' },
+  badge: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: colors.accentText, fontSize: 24, fontWeight: '800' },
+});

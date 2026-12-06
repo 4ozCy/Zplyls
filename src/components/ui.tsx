@@ -1,7 +1,10 @@
 import { Image } from 'expo-image';
-import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { useState, type ReactNode } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 import type { Entry } from '../core/types.ts';
+import { CSS_EASE_IN_OUT, CSS_EASE_OUT, enterFade } from '../motion.ts';
 import { colors, radius, space } from '../theme.ts';
 
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
@@ -22,19 +25,34 @@ export function Button({
   busy?: boolean;
 }) {
   const primary = kind === 'primary';
+  // Feedback on press-in: 3% scale in 120ms, the most a control touched this often should move.
+  const [pressed, setPressed] = useState(false);
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled, busy: !!busy }}
       disabled={disabled || busy}
       onPress={onPress}
-      style={({ pressed }) => [s.button, primary ? s.buttonPrimary : s.buttonSecondary, (disabled || busy) && { opacity: 0.4 }, pressed && { opacity: 0.75 }]}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      pressRetentionOffset={16}
     >
-      {busy ? (
-        <ActivityIndicator color={primary ? colors.accentText : colors.text} />
-      ) : (
-        <Text style={[s.buttonText, { color: primary ? colors.accentText : kind === 'danger' ? colors.danger : colors.text }]}>{label}</Text>
-      )}
+      <Animated.View
+        style={[
+          s.button,
+          primary ? s.buttonPrimary : s.buttonSecondary,
+          { transitionProperty: ['transform', 'opacity'], transitionDuration: '120ms', transitionTimingFunction: CSS_EASE_OUT },
+          (disabled || busy) && { opacity: 0.4 },
+          pressed && { transform: [{ scale: 0.97 }], opacity: 0.85 },
+        ]}
+      >
+        {busy ? (
+          <ActivityIndicator color={primary ? colors.accentText : colors.text} />
+        ) : (
+          <Text style={[s.buttonText, { color: primary ? colors.accentText : kind === 'danger' ? colors.danger : colors.text }]}>{label}</Text>
+        )}
+      </Animated.View>
     </Pressable>
   );
 }
@@ -87,45 +105,71 @@ export function TrackRow({ entry, index, highlight }: { entry: Entry; index?: nu
 
 export function Message({ title, body, loading, action }: { title: string; body?: string; loading?: boolean; action?: ReactNode }) {
   return (
-    <View style={s.message} accessibilityLiveRegion="polite">
+    <Animated.View entering={enterFade} style={s.message} accessibilityLiveRegion="polite">
       {loading && <ActivityIndicator color={colors.textDim} style={{ marginBottom: space.md }} />}
       <Text style={s.messageTitle}>{title}</Text>
       {body ? <Text style={s.messageBody}>{body}</Text> : null}
       {action ? <View style={{ marginTop: space.lg, alignSelf: 'stretch' }}>{action}</View> : null}
-    </View>
+    </Animated.View>
   );
 }
 
 export function ProgressBar({ value }: { value: number }) {
-  const [anim] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    Animated.timing(anim, { toValue: Math.max(0, Math.min(1, value)), duration: 250, useNativeDriver: false }).start();
-  }, [value, anim]);
+  const pct = Math.round(Math.max(0, Math.min(1, value)) * 1000) / 10;
   return (
     <View
       style={s.progressTrack}
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }}
     >
-      <Animated.View style={[s.progressFill, { width: anim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
+      {/* Absolute and childless, so animating width doesn't re-lay-out anything else. Linear: constant motion. */}
+      <Animated.View style={[s.progressFill, { width: `${pct}%`, transitionProperty: 'width', transitionDuration: '300ms', transitionTimingFunction: 'linear' }]} />
     </View>
   );
 }
 
 export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  const index = Math.max(0, options.findIndex((o) => o.value === value));
   return (
     <View style={s.segmented} accessibilityRole="tablist">
-      {options.map((o) => (
-        <Pressable
-          key={o.value}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: o.value === value }}
-          onPress={() => onChange(o.value)}
-          style={[s.segment, o.value === value && { backgroundColor: colors.surfaceStrong }]}
-        >
-          <Text style={[s.segmentText, o.value === value && { color: colors.text }]}>{o.label}</Text>
-        </Pressable>
-      ))}
+      <View style={{ flexDirection: 'row' }}>
+        {/* Pill slides under the active segment; translate % is relative to its own width (one segment). */}
+        <Animated.View
+          style={[
+            s.pill,
+            {
+              width: `${100 / options.length}%`,
+              transform: [{ translateX: `${index * 100}%` }],
+              transitionProperty: 'transform',
+              transitionDuration: '220ms',
+              transitionTimingFunction: CSS_EASE_IN_OUT,
+            },
+          ]}
+        />
+        {options.map((o) => (
+          <Pressable
+            key={o.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: o.value === value }}
+            onPress={() => {
+              if (o.value === value) return;
+              Haptics.selectionAsync();
+              onChange(o.value);
+            }}
+            style={s.segment}
+          >
+            <Animated.Text
+              style={[
+                s.segmentText,
+                { transitionProperty: 'color', transitionDuration: '180ms', transitionTimingFunction: CSS_EASE_OUT },
+                o.value === value && { color: colors.text },
+              ]}
+            >
+              {o.label}
+            </Animated.Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
@@ -162,8 +206,9 @@ const s = StyleSheet.create({
   messageTitle: { color: colors.text, fontSize: 17, fontWeight: '600', textAlign: 'center' },
   messageBody: { color: colors.textDim, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: space.sm },
   progressTrack: { height: 6, borderRadius: 3, backgroundColor: colors.surfaceStrong, overflow: 'hidden' },
-  progressFill: { height: 6, backgroundColor: colors.accent },
-  segmented: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.md, padding: 3 },
+  progressFill: { position: 'absolute', left: 0, top: 0, height: 6, borderRadius: 3, backgroundColor: colors.accent },
+  segmented: { backgroundColor: colors.surface, borderRadius: radius.md, padding: 3 },
+  pill: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: radius.sm, backgroundColor: colors.surfaceStrong },
   segment: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
   segmentText: { color: colors.textDim, fontSize: 14, fontWeight: '600' },
 });

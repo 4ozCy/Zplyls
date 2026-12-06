@@ -1,9 +1,12 @@
+import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Message, SearchField, text } from '../../../components/ui.tsx';
 import { artistsIn } from '../../../core/sort.ts';
+import { CSS_EASE_OUT, enterFade, exitFade, reflow } from '../../../motion.ts';
 import { setState, useSession } from '../../../session.ts';
 import { colors, radius, space } from '../../../theme.ts';
 
@@ -24,13 +27,18 @@ export default function ArtistSelection() {
 
   if (!entries) return <Message title="Playlist not loaded" body="Go back and open the playlist again." />;
 
-  const toggle = (a: Artist) => setSelected((cur) => (cur.some((x) => x.key === a.key) ? cur.filter((x) => x.key !== a.key) : [...cur, a]));
-  const move = (i: number, d: -1 | 1) =>
+  const toggle = (a: Artist) => {
+    Haptics.selectionAsync();
+    setSelected((cur) => (cur.some((x) => x.key === a.key) ? cur.filter((x) => x.key !== a.key) : [...cur, a]));
+  };
+  const move = (i: number, d: -1 | 1) => {
+    Haptics.selectionAsync();
     setSelected((cur) => {
       const next = cur.slice();
       [next[i], next[i + d]] = [next[i + d], next[i]];
       return next;
     });
+  };
 
   const preview = () => {
     setState({
@@ -52,7 +60,7 @@ export default function ArtistSelection() {
               <Card style={{ padding: space.sm }}>
                 <Text style={[text.label, { margin: space.sm }]}>Priority order</Text>
                 {selected.map((a, i) => (
-                  <View key={a.key} style={s.prioRow}>
+                  <Animated.View key={a.key} entering={enterFade} exiting={exitFade} layout={reflow} style={s.prioRow}>
                     <Text style={s.prioNum}>{i + 1}</Text>
                     <Text style={s.prioName} numberOfLines={1}>
                       {a.name}
@@ -60,12 +68,12 @@ export default function ArtistSelection() {
                     <IconButton label="▲" a11y={`Move ${a.name} up`} disabled={i === 0} onPress={() => move(i, -1)} />
                     <IconButton label="▼" a11y={`Move ${a.name} down`} disabled={i === selected.length - 1} onPress={() => move(i, 1)} />
                     <IconButton label="✕" a11y={`Remove ${a.name}`} onPress={() => toggle(a)} />
-                  </View>
+                  </Animated.View>
                 ))}
-                <View style={s.prioRow}>
+                <Animated.View layout={reflow} style={s.prioRow}>
                   <Text style={s.prioNum}>{selected.length + 1}</Text>
                   <Text style={[s.prioName, { color: colors.textFaint }]}>Everything else, original order</Text>
-                </View>
+                </Animated.View>
               </Card>
             ) : (
               <Text style={text.body}>Tap artists to move their tracks to the top. Add several to set a priority order.</Text>
@@ -84,7 +92,16 @@ export default function ArtistSelection() {
               onPress={() => toggle(item)}
               style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.surface }]}
             >
-              <View style={[s.check, rank >= 0 && s.checkOn]}>{rank >= 0 ? <Text style={s.checkText}>{rank + 1}</Text> : null}</View>
+              {/* Fill fades in 160ms: a small state change touched often, so short and no scale. */}
+              <Animated.View
+                style={[
+                  s.check,
+                  { transitionProperty: ['backgroundColor', 'borderColor'], transitionDuration: '160ms', transitionTimingFunction: CSS_EASE_OUT },
+                  rank >= 0 && s.checkOn,
+                ]}
+              >
+                {rank >= 0 ? <Text style={s.checkText}>{rank + 1}</Text> : null}
+              </Animated.View>
               <Text style={s.name} numberOfLines={1}>
                 {item.name}
               </Text>

@@ -1,10 +1,12 @@
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, text } from '../components/ui.tsx';
 import { setState, useSession } from '../session.ts';
 import { clientId, signIn } from '../spotify/auth.ts';
+import { enterUp } from '../motion.ts';
 import { colors, space } from '../theme.ts';
 
 export default function Welcome() {
@@ -25,15 +27,16 @@ export default function Welcome() {
 
   return (
     <SafeAreaView style={s.root}>
-      <View style={s.hero}>
+      <Animated.View entering={enterUp(0)} style={s.hero}>
         <Text style={s.logo} accessibilityRole="header">
           Zplyls
         </Text>
         <Text style={[text.body, { marginTop: space.md }]}>
           Reorder your Spotify playlists by artist without dragging hundreds of tracks. Pick artists, preview the new order, then apply it.
         </Text>
-      </View>
+      </Animated.View>
 
+      <Animated.View entering={enterUp(80)}>
       <Card>
         <Text style={text.label}>Status</Text>
         <Text style={[text.body, { marginTop: space.xs }]} accessibilityLiveRegion="polite">
@@ -53,6 +56,7 @@ export default function Welcome() {
           )}
         </View>
       </Card>
+      </Animated.View>
       <Text style={[text.small, { marginTop: space.lg, textAlign: 'center' }]}>
         You sign in on Spotify’s own page. Zplyls never sees your password.
       </Text>

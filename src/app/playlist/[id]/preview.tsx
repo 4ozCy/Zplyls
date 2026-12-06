@@ -1,12 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Message, Segmented, TrackRow, text } from '../../../components/ui.tsx';
 import { planMoves } from '../../../core/plan.ts';
 import { groupByArtist, priorityGroupOf, restoreOrder, sortByAlbum, sortByArtistPriority } from '../../../core/sort.ts';
 import type { Entry } from '../../../core/types.ts';
-import { setState, useSession, type Plan } from '../../../session.ts';
+import { enterUp } from '../../../motion.ts';
+import { editBlockReason, setState, useSession, type Plan } from '../../../session.ts';
 import { grantedScopes } from '../../../spotify/auth.ts';
 import { colors, space } from '../../../theme.ts';
 
@@ -46,13 +48,7 @@ export default function Preview() {
   const matching = plan.mode === 'artist' ? entries.filter((e) => priorityGroupOf(e, keys) < keys.length).length : null;
   const unusual = entries.filter((e) => e.kind !== 'track').length;
 
-  const canEdit = playlist.ownerId === me?.id || playlist.collaborative;
-  const hasScopes = scopes ? ['playlist-modify-public', 'playlist-modify-private'].every((s) => scopes.includes(s)) : false;
-  const blocked = !canEdit
-    ? 'You don’t own this playlist and it isn’t collaborative, so Spotify won’t let Zplyls reorder it.'
-    : scopes && !hasScopes
-      ? 'Your Spotify authorization doesn’t include playlist editing. Disconnect in Settings and connect again to grant it.'
-      : null;
+  const blocked = editBlockReason(playlist, me, scopes);
 
   const sections =
     view === 'before'
@@ -76,12 +72,14 @@ export default function Preview() {
         ListHeaderComponent={
           <View style={{ padding: space.lg, gap: space.md }}>
             <Text style={text.h2}>{plan.label}</Text>
+            <Animated.View entering={enterUp(40)}>
             <Card style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md }}>
               {matching !== null && <Stat label="Matching tracks" value={matching} />}
               <Stat label="Tracks changing position" value={movedCount} />
               <Stat label="Reorder requests" value={moves.length} />
               <Stat label="Total items" value={entries.length} />
             </Card>
+            </Animated.View>
             {unusual ? (
               <Text style={text.small}>
                 {unusual} local, episode or unavailable item{unusual === 1 ? '' : 's'}. Reordering moves them in place without re-adding anything, so they stay in the playlist.
@@ -110,7 +108,7 @@ export default function Preview() {
           return <TrackRow entry={item} index={i} highlight={view === 'after' && item.pos !== i} />;
         }}
       />
-      <View style={[s.footer, { paddingBottom: space.lg + insets.bottom }]}>
+      <Animated.View entering={enterUp(80)} style={[s.footer, { paddingBottom: space.lg + insets.bottom }]}>
         {!moves.length ? <Text style={[text.small, { textAlign: 'center' }]}>Already in this order. Nothing to change.</Text> : null}
         <Button
           label="Apply changes"
@@ -121,7 +119,7 @@ export default function Preview() {
           }}
         />
         <Button label="Cancel" kind="secondary" onPress={() => router.back()} />
-      </View>
+      </Animated.View>
     </View>
   );
 }

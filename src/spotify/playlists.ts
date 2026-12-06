@@ -86,3 +86,21 @@ export async function reorder(request: Request, id: string, move: Move, snapshot
   });
   return res.snapshot_id;
 }
+
+/** Removes every occurrence of each URI (Spotify's remove endpoint has no positions). Max 100. */
+export async function removeItems(request: Request, id: string, uris: string[], snapshotId: string): Promise<string> {
+  const res = await request<{ snapshot_id: string }>(`/playlists/${encodeURIComponent(id)}/items`, {
+    method: 'DELETE',
+    body: { items: uris.map((uri) => ({ uri })), snapshot_id: snapshotId },
+  });
+  return res.snapshot_id;
+}
+
+/** Inserts URIs at a zero-based position. Max 100. */
+export async function insertItems(request: Request, id: string, position: number, uris: string[]): Promise<string> {
+  const res = await request<{ snapshot_id: string }>(`/playlists/${encodeURIComponent(id)}/items`, {
+    method: 'POST',
+    body: { uris, position },
+  });
+  return res.snapshot_id;
+}

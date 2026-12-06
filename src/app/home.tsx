@@ -1,10 +1,12 @@
 import { router, Stack } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Animated from 'react-native-reanimated';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Artwork, Button, Message, SearchField, text } from '../components/ui.tsx';
 import { request, setState, useSession } from '../session.ts';
 import { describeError } from '../spotify/http.ts';
 import { getEditablePlaylists, getMe, type PlaylistMeta } from '../spotify/playlists.ts';
+import { enterUp } from '../motion.ts';
 import { colors, radius, space } from '../theme.ts';
 
 export default function Home() {
@@ -58,10 +60,10 @@ export default function Home() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.textDim} colors={[colors.accent]} progressBackgroundColor={colors.bg} />}
         contentContainerStyle={{ paddingBottom: space.xl }}
         ListHeaderComponent={
-          <View style={{ padding: space.lg, gap: space.md }}>
+          <Animated.View entering={enterUp()} style={{ padding: space.lg, gap: space.md }}>
             {me ? <Text style={text.small}>Connected as {me.display_name ?? me.id}</Text> : null}
             <SearchField value={query} onChangeText={setQuery} placeholder="Search playlists" />
-          </View>
+          </Animated.View>
         }
         ListEmptyComponent={
           error ? (

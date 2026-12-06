@@ -1,7 +1,10 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Artwork, Button, Message, ProgressBar, SearchField, Segmented, TRACK_ROW_HEIGHT, TrackRow, text } from '../../../components/ui.tsx';
+import { planDedupe } from '../../../core/dedupe.ts';
+import { enterUp } from '../../../motion.ts';
 import { request, setState, useSession, type Plan } from '../../../session.ts';
 import { describeError } from '../../../spotify/http.ts';
 import { getEntries, getPlaylist } from '../../../spotify/playlists.ts';
@@ -54,6 +57,8 @@ export default function PlaylistDetails() {
     );
   }, [entries, query, scope]);
 
+  const extraCopies = useMemo(() => planDedupe(entries ?? []).extras.length, [entries]);
+
   const preview = (plan: Plan) => {
     setState({ plan });
     router.push({ pathname: '/playlist/[id]/preview', params: { id } });
@@ -80,7 +85,7 @@ export default function PlaylistDetails() {
       ListHeaderComponent={
         <View style={{ padding: space.lg, gap: space.md }}>
           <Stack.Screen options={{ title: '' }} />
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Animated.View entering={enterUp()} style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Artwork uri={playlist.image} size={88} />
             <View style={{ flex: 1, marginLeft: space.lg }}>
               <Text style={text.h1} numberOfLines={2}>
@@ -90,7 +95,8 @@ export default function PlaylistDetails() {
                 {entries.length} items · by {playlist.ownerName}
               </Text>
             </View>
-          </View>
+          </Animated.View>
+          <Animated.View entering={enterUp(60)} style={{ gap: space.md }}>
           <Button label="Sort by artist" onPress={() => router.push({ pathname: '/playlist/[id]/artists', params: { id } })} disabled={!entries.length} />
           <View style={{ flexDirection: 'row', gap: space.sm }}>
             <View style={{ flex: 1 }}>
@@ -100,6 +106,13 @@ export default function PlaylistDetails() {
               <Button label="Group by artist" kind="secondary" disabled={!entries.length} onPress={() => preview({ mode: 'groupArtist', priorities: [], label: 'Grouped by artist' })} />
             </View>
           </View>
+          <Button
+            label={extraCopies ? `Check duplicates · ${extraCopies} extra ${extraCopies === 1 ? 'copy' : 'copies'}` : 'Check duplicates · none found'}
+            kind="secondary"
+            disabled={!entries.length}
+            onPress={() => router.push({ pathname: '/playlist/[id]/duplicates', params: { id } })}
+          />
+          </Animated.View>
           {snapshots.length ? (
             <View style={{ gap: space.sm }}>
               <Text style={text.label}>Saved orders</Text>
