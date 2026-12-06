@@ -2,7 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Animated from 'react-native-reanimated';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { Artwork, Button, Message, SearchField, text } from '../components/ui.tsx';
+import { Artwork, Button, Chip, Icon, Message, SearchField, SkeletonRows, text } from '../components/ui.tsx';
 import { request, setState, useSession } from '../session.ts';
 import { describeError } from '../spotify/http.ts';
 import { getEditablePlaylists, getMe, type PlaylistMeta } from '../spotify/playlists.ts';
@@ -48,8 +48,8 @@ export default function Home() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12} onPress={() => router.push('/settings')}>
-              <Text style={{ color: colors.textDim, fontSize: 15, fontWeight: '600' }}>Settings</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12} onPress={() => router.push('/settings')} style={{ padding: 4 }}>
+              <Icon name="settings" size={22} color={colors.textDim} />
             </Pressable>
           ),
         }}
@@ -61,7 +61,12 @@ export default function Home() {
         contentContainerStyle={{ paddingBottom: space.xl }}
         ListHeaderComponent={
           <Animated.View entering={enterUp()} style={{ padding: space.lg, gap: space.md }}>
-            {me ? <Text style={text.small}>Connected as {me.display_name ?? me.id}</Text> : null}
+            {me ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
+                <Chip icon="check-circle" color={colors.accent} label={me.display_name ?? me.id} />
+                {playlists ? <Chip icon="queue-music" label={`${playlists.length} editable`} /> : null}
+              </View>
+            ) : null}
             <SearchField value={query} onChangeText={setQuery} placeholder="Search playlists" />
           </Animated.View>
         }
@@ -69,7 +74,7 @@ export default function Home() {
           error ? (
             <Message title="Couldn't load playlists" body={error} action={<Button label="Try again" kind="secondary" onPress={() => (setError(null), load())} />} />
           ) : playlists === null ? (
-            <Message title="Loading playlists…" loading />
+            <SkeletonRows />
           ) : (
             <Message
               title={query ? 'No matching playlists' : 'No editable playlists'}
@@ -77,24 +82,30 @@ export default function Home() {
             />
           )
         }
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
+          <Animated.View entering={enterUp(Math.min(index, 8) * 30)}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${item.name}, ${item.total} tracks`}
             onPress={() => router.push({ pathname: '/playlist/[id]', params: { id: item.id } })}
             style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.surface }]}
           >
-            <Artwork uri={item.image} size={56} />
+            <Artwork uri={item.image} size={56} seed={item.name} icon="queue-music" />
             <View style={{ flex: 1, marginLeft: space.md }}>
               <Text style={s.name} numberOfLines={1}>
                 {item.name}
               </Text>
-              <Text style={text.small}>
-                {item.total} {item.total === 1 ? 'track' : 'tracks'}
-                {item.collaborative ? ' · Collaborative' : ''}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {item.collaborative ? <Icon name="group" size={14} color={colors.textFaint} /> : null}
+                <Text style={text.small}>
+                  {item.total} {item.total === 1 ? 'track' : 'tracks'}
+                  {item.collaborative ? ` · with ${item.ownerName}` : ''}
+                </Text>
+              </View>
             </View>
+            <Icon name="chevron-right" size={22} color={colors.textFaint} />
           </Pressable>
+          </Animated.View>
         )}
       />
     </View>
@@ -102,6 +113,6 @@ export default function Home() {
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm, borderRadius: radius.md, minHeight: 72 },
+  row: { flexDirection: 'row', alignItems: 'center', marginHorizontal: space.sm, paddingHorizontal: space.sm, paddingVertical: space.sm, borderRadius: radius.md, borderCurve: 'continuous', minHeight: 72 },
   name: { color: colors.text, fontSize: 16, fontWeight: '600', marginBottom: 2 },
 });

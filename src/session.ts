@@ -2,11 +2,17 @@
 import { useSyncExternalStore } from 'react';
 import type { Entry } from './core/types.ts';
 import { getAccessToken, refreshToken, setSignedOutListener } from './spotify/auth.ts';
-import { createClient } from './spotify/http.ts';
+import { createClient, type Request } from './spotify/http.ts';
 import type { Me, PlaylistMeta } from './spotify/playlists.ts';
 import { clearTokens, loadTokens } from './storage.ts';
 
-export const request = createClient({ getToken: getAccessToken, refresh: refreshToken });
+/** Development preview with fake data: only when built with EXPO_PUBLIC_FIXTURES=1. */
+export const FIXTURES = process.env.EXPO_PUBLIC_FIXTURES === '1';
+
+export const request: Request = FIXTURES
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports -- dev-only module, kept out of normal builds' code path
+    require('./dev/fixtures.ts').fixtureRequest
+  : createClient({ getToken: getAccessToken, refresh: refreshToken });
 
 export type SortMode = 'artist' | 'album' | 'groupArtist' | 'restore';
 export type Plan = { mode: SortMode; priorities: { key: string; name: string }[]; savedUris?: (string | null)[]; label: string };
@@ -34,6 +40,7 @@ const subscribe = (l: () => void) => (listeners.add(l), () => void listeners.del
 export const useSession = <T>(select: (s: State) => T) => useSyncExternalStore(subscribe, () => select(state));
 
 export async function initAuth() {
+  if (FIXTURES) return setState({ auth: 'signedIn' });
   const tokens = await loadTokens().catch(() => null);
   setState({ auth: tokens ? 'signedIn' : 'signedOut' });
 }

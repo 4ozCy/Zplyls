@@ -1,3 +1,4 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { useState, type ReactNode } from 'react';
@@ -5,7 +6,12 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type V
 import Animated from 'react-native-reanimated';
 import type { Entry } from '../core/types.ts';
 import { CSS_EASE_IN_OUT, CSS_EASE_OUT, enterFade } from '../motion.ts';
-import { colors, radius, space } from '../theme.ts';
+import { colors, radius, space, tint } from '../theme.ts';
+
+export type IconName = keyof typeof MaterialIcons.glyphMap;
+export function Icon({ name, size = 20, color = colors.text }: { name: IconName; size?: number; color?: string }) {
+  return <MaterialIcons name={name} size={size} color={color} />;
+}
 
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   return <View style={[s.card, style]}>{children}</View>;
@@ -17,14 +23,17 @@ export function Button({
   kind = 'primary',
   disabled,
   busy,
+  icon,
 }: {
   label: string;
+  icon?: IconName;
   onPress: () => void;
   kind?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
   busy?: boolean;
 }) {
   const primary = kind === 'primary';
+  const fg = primary ? colors.accentText : kind === 'danger' ? colors.danger : colors.text;
   // Feedback on press-in: 3% scale in 120ms, the most a control touched this often should move.
   const [pressed, setPressed] = useState(false);
   return (
@@ -50,7 +59,12 @@ export function Button({
         {busy ? (
           <ActivityIndicator color={primary ? colors.accentText : colors.text} />
         ) : (
-          <Text style={[s.buttonText, { color: primary ? colors.accentText : kind === 'danger' ? colors.danger : colors.text }]}>{label}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            {icon ? <Icon name={icon} size={20} color={fg} /> : null}
+            <Text style={[s.buttonText, { color: fg }]} numberOfLines={1}>
+              {label}
+            </Text>
+          </View>
         )}
       </Animated.View>
     </Pressable>
@@ -59,7 +73,9 @@ export function Button({
 
 export function SearchField({ value, onChangeText, placeholder }: { value: string; onChangeText: (t: string) => void; placeholder: string }) {
   return (
-    <TextInput
+    <View style={s.search}>
+      <Icon name="search" size={20} color={colors.textFaint} />
+      <TextInput
       value={value}
       onChangeText={onChangeText}
       placeholder={placeholder}
@@ -68,16 +84,71 @@ export function SearchField({ value, onChangeText, placeholder }: { value: strin
       autoCorrect={false}
       autoCapitalize="none"
       clearButtonMode="while-editing"
-      style={s.search}
+      style={s.searchInput}
+    />
+      {value ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => onChangeText('')}>
+          <Icon name="close" size={18} color={colors.textDim} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** Cover art, or a tinted placeholder whose colour is derived from `seed` so each playlist/album stays recognisable. */
+export function Artwork({ uri, size, seed = '', icon = 'music-note' }: { uri: string | null; size: number; seed?: string; icon?: IconName }) {
+  const r = size > 60 ? radius.lg : size > 44 ? radius.sm : 8;
+  if (uri) return <Image source={uri} style={{ width: size, height: size, borderRadius: r, borderCurve: 'continuous' }} transition={150} recyclingKey={uri} />;
+  const t = tint(seed);
+  return (
+    <View style={{ width: size, height: size, borderRadius: r, borderCurve: 'continuous', backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={Math.round(size * 0.45)} color={t.fg} />
+    </View>
+  );
+}
+
+/** Pulsing placeholder block for first loads. */
+export function Skeleton({ width, height, r = 6 }: { width: number | `${number}%`; height: number; r?: number }) {
+  return (
+    <Animated.View
+      style={{
+        width,
+        height,
+        borderRadius: r,
+        backgroundColor: colors.surfaceStrong,
+        animationName: { from: { opacity: 0.45 }, to: { opacity: 1 } },
+        animationDuration: '900ms',
+        animationIterationCount: 'infinite',
+        animationDirection: 'alternate',
+        animationTimingFunction: CSS_EASE_IN_OUT,
+      }}
     />
   );
 }
 
-export function Artwork({ uri, size }: { uri: string | null; size: number }) {
-  return uri ? (
-    <Image source={uri} style={{ width: size, height: size, borderRadius: size > 60 ? radius.md : 6 }} transition={150} recyclingKey={uri} />
-  ) : (
-    <View style={{ width: size, height: size, borderRadius: size > 60 ? radius.md : 6, backgroundColor: colors.surfaceStrong }} />
+export function SkeletonRows({ count = 6, art = 56 }: { count?: number; art?: number }) {
+  return (
+    <View accessibilityLabel="Loading" accessibilityRole="progressbar">
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm }}>
+          <Skeleton width={art} height={art} r={art > 44 ? radius.sm : 8} />
+          <View style={{ flex: 1, gap: space.sm }}>
+            <Skeleton width={`${70 - ((i * 17) % 30)}%`} height={14} />
+            <Skeleton width="35%" height={11} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Small rounded label with an optional icon, for counts and status. */
+export function Chip({ label, icon, color = colors.textDim }: { label: string; icon?: IconName; color?: string }) {
+  return (
+    <View style={s.chip}>
+      {icon ? <Icon name={icon} size={14} color={color} /> : null}
+      <Text style={[s.chipText, { color }]}>{label}</Text>
+    </View>
   );
 }
 
@@ -88,7 +159,7 @@ export function TrackRow({ entry, index, highlight }: { entry: Entry; index?: nu
   return (
     <View style={[s.trackRow, highlight && { backgroundColor: colors.surface }]} accessible accessibilityLabel={`${entry.name} by ${artists}`}>
       {index !== undefined && <Text style={s.index}>{index + 1}</Text>}
-      <Artwork uri={entry.image} size={40} />
+      <Artwork uri={entry.image} size={40} seed={entry.album?.name ?? entry.name} icon={entry.kind === 'local' ? 'folder' : entry.kind === 'episode' ? 'podcasts' : 'music-note'} />
       <View style={{ flex: 1, marginLeft: space.md }}>
         <Text style={[s.title, entry.kind === 'missing' && { color: colors.textFaint }]} numberOfLines={1}>
           {entry.name}
@@ -183,21 +254,26 @@ export const text = StyleSheet.create({
 });
 
 const s = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.lg },
-  button: { minHeight: 50, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
+  card: { borderCurve: 'continuous', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.lg },
+  button: { minHeight: 50, borderRadius: radius.md, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   buttonPrimary: { backgroundColor: colors.accent },
   buttonSecondary: { backgroundColor: colors.surfaceStrong, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
   buttonText: { fontSize: 16, fontWeight: '600' },
   search: {
     minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
     borderRadius: radius.md,
+    borderCurve: 'continuous',
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: StyleSheet.hairlineWidth,
-    color: colors.text,
-    paddingHorizontal: space.lg,
-    fontSize: 16,
+    paddingHorizontal: space.md,
   },
+  searchInput: { flex: 1, color: colors.text, fontSize: 16, minHeight: 46 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
+  chipText: { fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
   trackRow: { height: TRACK_ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg },
   index: { color: colors.textFaint, width: 36, fontSize: 13, fontVariant: ['tabular-nums'] },
   title: { color: colors.text, fontSize: 15, fontWeight: '500' },

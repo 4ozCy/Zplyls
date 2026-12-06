@@ -111,6 +111,7 @@ export default function Preview() {
       <Animated.View entering={enterUp(80)} style={[s.footer, { paddingBottom: space.lg + insets.bottom }]}>
         {!moves.length ? <Text style={[text.small, { textAlign: 'center' }]}>Already in this order. Nothing to change.</Text> : null}
         <Button
+          icon="check"
           label="Apply changes"
           disabled={!moves.length || !!blocked || scopes === null}
           onPress={() => {

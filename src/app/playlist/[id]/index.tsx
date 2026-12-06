@@ -1,15 +1,16 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { Artwork, Button, Message, ProgressBar, SearchField, Segmented, TRACK_ROW_HEIGHT, TrackRow, text } from '../../../components/ui.tsx';
+import { Artwork, Button, Chip, Icon, Message, ProgressBar, SearchField, Segmented, SkeletonRows, TRACK_ROW_HEIGHT, TrackRow, text, type IconName } from '../../../components/ui.tsx';
 import { planDedupe } from '../../../core/dedupe.ts';
+import { artistsIn } from '../../../core/sort.ts';
 import { enterUp } from '../../../motion.ts';
 import { request, setState, useSession, type Plan } from '../../../session.ts';
 import { describeError } from '../../../spotify/http.ts';
 import { getEntries, getPlaylist } from '../../../spotify/playlists.ts';
 import { loadSnapshots, type Snapshot } from '../../../storage.ts';
-import { colors, space } from '../../../theme.ts';
+import { colors, radius, space, tint } from '../../../theme.ts';
 
 export default function PlaylistDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -58,6 +59,7 @@ export default function PlaylistDetails() {
   }, [entries, query, scope]);
 
   const extraCopies = useMemo(() => planDedupe(entries ?? []).extras.length, [entries]);
+  const artistCount = useMemo(() => artistsIn(entries ?? []).length, [entries]);
 
   const preview = (plan: Plan) => {
     setState({ plan });
@@ -67,9 +69,14 @@ export default function PlaylistDetails() {
   if (error) return <Message title="Couldn't load this playlist" body={error} action={<Button label="Try again" kind="secondary" onPress={() => (setError(null), load())} />} />;
   if (!playlist || !entries)
     return (
-      <View style={{ padding: space.xl, gap: space.md }}>
-        <Message title="Loading tracks…" body={progress?.total ? `${progress.loaded} of ${progress.total}` : undefined} loading />
-        {progress?.total ? <ProgressBar value={progress.loaded / progress.total} /> : null}
+      <View style={{ paddingVertical: space.lg, gap: space.md }}>
+        <View style={{ paddingHorizontal: space.lg, gap: space.sm }}>
+          <Text style={text.small} accessibilityLiveRegion="polite">
+            {progress?.total ? `Loading tracks · ${progress.loaded} of ${progress.total}` : 'Loading playlist…'}
+          </Text>
+          <ProgressBar value={progress?.total ? progress.loaded / progress.total : 0} />
+        </View>
+        <SkeletonRows count={9} art={40} />
       </View>
     );
 
@@ -85,44 +92,55 @@ export default function PlaylistDetails() {
       ListHeaderComponent={
         <View style={{ padding: space.lg, gap: space.md }}>
           <Stack.Screen options={{ title: '' }} />
-          <Animated.View entering={enterUp()} style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Artwork uri={playlist.image} size={88} />
-            <View style={{ flex: 1, marginLeft: space.lg }}>
-              <Text style={text.h1} numberOfLines={2}>
+          <Animated.View entering={enterUp()} style={[s.hero, { backgroundColor: tint(playlist.name).soft }]}>
+            <Artwork uri={playlist.image} size={96} seed={playlist.name} icon="queue-music" />
+            <View style={{ flex: 1, gap: space.sm }}>
+              <Text style={text.h1} numberOfLines={2} selectable>
                 {playlist.name}
               </Text>
-              <Text style={text.small}>
-                {entries.length} items · by {playlist.ownerName}
+              <Text style={[text.small, { color: colors.textDim }]} numberOfLines={1}>
+                by {playlist.ownerName}
+                {playlist.collaborative ? ' · Collaborative' : ''}
               </Text>
+              <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+                <Chip icon="music-note" label={`${entries.length}`} />
+                <Chip icon="person" label={`${artistCount}`} />
+                {extraCopies ? <Chip icon="content-copy" color={colors.warn} label={`${extraCopies}`} /> : null}
+              </View>
             </View>
           </Animated.View>
-          <Animated.View entering={enterUp(60)} style={{ gap: space.md }}>
-          <Button label="Sort by artist" onPress={() => router.push({ pathname: '/playlist/[id]/artists', params: { id } })} disabled={!entries.length} />
-          <View style={{ flexDirection: 'row', gap: space.sm }}>
-            <View style={{ flex: 1 }}>
-              <Button label="Sort by album" kind="secondary" disabled={!entries.length} onPress={() => preview({ mode: 'album', priorities: [], label: 'Sorted by album' })} />
+          <Animated.View entering={enterUp(60)} style={{ gap: space.sm }}>
+            <Button icon="person-search" label="Sort by artist" onPress={() => router.push({ pathname: '/playlist/[id]/artists', params: { id } })} disabled={!entries.length} />
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              <Tile icon="album" label="By album" disabled={!entries.length} onPress={() => preview({ mode: 'album', priorities: [], label: 'Sorted by album' })} />
+              <Tile icon="groups" label="Group artists" disabled={!entries.length} onPress={() => preview({ mode: 'groupArtist', priorities: [], label: 'Grouped by artist' })} />
+              <Tile
+                icon="content-copy"
+                label={extraCopies ? `${extraCopies} duplicate${extraCopies === 1 ? '' : 's'}` : 'No duplicates'}
+                badge={extraCopies > 0}
+                disabled={!entries.length}
+                onPress={() => router.push({ pathname: '/playlist/[id]/duplicates', params: { id } })}
+              />
             </View>
-            <View style={{ flex: 1 }}>
-              <Button label="Group by artist" kind="secondary" disabled={!entries.length} onPress={() => preview({ mode: 'groupArtist', priorities: [], label: 'Grouped by artist' })} />
-            </View>
-          </View>
-          <Button
-            label={extraCopies ? `Check duplicates · ${extraCopies} extra ${extraCopies === 1 ? 'copy' : 'copies'}` : 'Check duplicates · none found'}
-            kind="secondary"
-            disabled={!entries.length}
-            onPress={() => router.push({ pathname: '/playlist/[id]/duplicates', params: { id } })}
-          />
           </Animated.View>
           {snapshots.length ? (
             <View style={{ gap: space.sm }}>
               <Text style={text.label}>Saved orders</Text>
               {snapshots.map((snap) => (
-                <Button
+                <Pressable
                   key={snap.savedAt}
-                  kind="secondary"
-                  label={`Restore order from ${new Date(snap.savedAt).toLocaleString()}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Restore order from ${new Date(snap.savedAt).toLocaleString()}`}
                   onPress={() => preview({ mode: 'restore', priorities: [], savedUris: snap.uris, label: 'Restored saved order' })}
-                />
+                  style={({ pressed }) => [s.snap, pressed && { backgroundColor: colors.surfaceStrong }]}
+                >
+                  <Icon name="history" size={20} color={colors.textDim} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: colors.text, fontSize: 15, fontWeight: '500' }}>{new Date(snap.savedAt).toLocaleString()}</Text>
+                    <Text style={text.small}>{snap.uris.length} items · tap to preview restore</Text>
+                  </View>
+                  <Icon name="chevron-right" size={20} color={colors.textFaint} />
+                </Pressable>
               ))}
             </View>
           ) : null}
@@ -135,7 +153,7 @@ export default function PlaylistDetails() {
               { value: 'artist', label: 'Artist only' },
             ]}
           />
-          {query ? <Text style={text.small}>{visible.length} matching</Text> : null}
+          <Text style={[text.label, { marginTop: space.sm }]}>{query ? `${visible.length} matching` : 'Tracks'}</Text>
         </View>
       }
       ListEmptyComponent={<Message title={query ? 'No matching tracks' : 'This playlist is empty'} />}
@@ -145,4 +163,41 @@ export default function PlaylistDetails() {
   );
 }
 
-const s = StyleSheet.create({ list: { flex: 1, backgroundColor: colors.bg } });
+function Tile({ icon, label, onPress, disabled, badge }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; badge?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [s.tile, pressed && { backgroundColor: colors.surfaceStrong, transform: [{ scale: 0.97 }] }, disabled && { opacity: 0.4 }]}
+    >
+      <View>
+        <Icon name={icon} size={24} color={badge ? colors.warn : colors.text} />
+      </View>
+      <Text style={s.tileText} numberOfLines={2}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+const s = StyleSheet.create({
+  list: { flex: 1, backgroundColor: colors.bg },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.lg, borderRadius: radius.lg, borderCurve: 'continuous', borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
+  tile: {
+    flex: 1,
+    minHeight: 84,
+    padding: space.md,
+    gap: space.sm,
+    justifyContent: 'space-between',
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  tileText: { color: colors.text, fontSize: 13, fontWeight: '600' },
+  snap: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.surface },
+});

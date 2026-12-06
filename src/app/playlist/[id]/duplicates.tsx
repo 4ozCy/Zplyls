@@ -159,7 +159,7 @@ export default function Duplicates() {
             borderTopWidth: 0.5,
           }}
         >
-          <Button label={`Remove ${plan.extras.length} extra ${plan.extras.length === 1 ? 'copy' : 'copies'}`} kind="danger" onPress={confirm} disabled={!!blocked || scopes === null || busy} />
+          <Button icon="delete-sweep" label={`Remove ${plan.extras.length} extra ${plan.extras.length === 1 ? 'copy' : 'copies'}`} kind="danger" onPress={confirm} disabled={!!blocked || scopes === null || busy} />
         </View>
       ) : null}
     </View>
@@ -194,7 +194,7 @@ function Result({ phase, onRetry }: { phase: Phase; onRetry: (pending: Insert[])
             <Text style={text.body}>
               {phase.pending.flatMap((p) => p.uris).length} song(s) were deleted and not yet put back: {phase.error}
             </Text>
-            <Button label="Re-add missing songs" onPress={() => onRetry(phase.pending)} />
+            <Button icon="playlist-add" label="Re-add missing songs" onPress={() => onRetry(phase.pending)} />
           </>
         )}
         {phase.kind === 'failed' && (

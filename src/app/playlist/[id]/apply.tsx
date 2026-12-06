@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { Keyframe } from 'react-native-reanimated';
-import { Button, Card, ProgressBar, text } from '../../../components/ui.tsx';
+import { Button, Card, ProgressBar, text, Icon } from '../../../components/ui.tsx';
 import { runMoves } from '../../../core/apply.ts';
 import { planMoves } from '../../../core/plan.ts';
 import type { Entry } from '../../../core/types.ts';
@@ -139,7 +139,7 @@ export default function Apply() {
         {phase.kind === 'success' && (
           <>
             <Animated.View entering={popIn} style={s.badge}>
-              <Text style={s.badgeText}>✓</Text>
+              <Icon name="check" size={30} color={colors.accentText} />
             </Animated.View>
             <Text style={[text.h2, { color: colors.accent }]}>{what} applied</Text>
             <Text style={text.body}>
@@ -169,7 +169,7 @@ export default function Apply() {
       {!busy && (
         <View style={{ gap: space.sm }}>
           {(phase.kind === 'success' || phase.kind === 'partial') && !undoing && canUndo ? (
-            <Button label="Undo" kind="secondary" onPress={undo} />
+            <Button icon="undo" label="Undo" kind="secondary" onPress={undo} />
           ) : null}
           <Button label="Done" onPress={() => router.dismissTo({ pathname: '/playlist/[id]', params: { id } })} />
           {phase.kind === 'partial' ? (
@@ -191,5 +191,4 @@ const popIn = new Keyframe({
 const s = StyleSheet.create({
   center: { textAlign: 'center' },
   badge: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { color: colors.accentText, fontSize: 24, fontWeight: '800' },
 });

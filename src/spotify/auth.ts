@@ -103,6 +103,7 @@ export async function getAccessToken(): Promise<string | null> {
 }
 
 export async function grantedScopes(): Promise<string[]> {
+  if (process.env.EXPO_PUBLIC_FIXTURES === '1') return SCOPES;
   return (await loadTokens())?.scope.split(' ') ?? [];
 }
 

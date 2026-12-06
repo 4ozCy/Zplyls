@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Message, SearchField, text } from '../../../components/ui.tsx';
+import { Button, Card, Icon, Message, SearchField, text, type IconName } from '../../../components/ui.tsx';
 import { artistsIn } from '../../../core/sort.ts';
 import { CSS_EASE_OUT, enterFade, exitFade, reflow } from '../../../motion.ts';
 import { setState, useSession } from '../../../session.ts';
@@ -61,22 +61,29 @@ export default function ArtistSelection() {
                 <Text style={[text.label, { margin: space.sm }]}>Priority order</Text>
                 {selected.map((a, i) => (
                   <Animated.View key={a.key} entering={enterFade} exiting={exitFade} layout={reflow} style={s.prioRow}>
-                    <Text style={s.prioNum}>{i + 1}</Text>
+                    <View style={s.prioBadge}>
+                      <Text style={s.prioBadgeText}>{i + 1}</Text>
+                    </View>
                     <Text style={s.prioName} numberOfLines={1}>
                       {a.name}
                     </Text>
-                    <IconButton label="▲" a11y={`Move ${a.name} up`} disabled={i === 0} onPress={() => move(i, -1)} />
-                    <IconButton label="▼" a11y={`Move ${a.name} down`} disabled={i === selected.length - 1} onPress={() => move(i, 1)} />
-                    <IconButton label="✕" a11y={`Remove ${a.name}`} onPress={() => toggle(a)} />
+                    <IconButton icon="keyboard-arrow-up" a11y={`Move ${a.name} up`} disabled={i === 0} onPress={() => move(i, -1)} />
+                    <IconButton icon="keyboard-arrow-down" a11y={`Move ${a.name} down`} disabled={i === selected.length - 1} onPress={() => move(i, 1)} />
+                    <IconButton icon="close" a11y={`Remove ${a.name}`} onPress={() => toggle(a)} />
                   </Animated.View>
                 ))}
                 <Animated.View layout={reflow} style={s.prioRow}>
-                  <Text style={s.prioNum}>{selected.length + 1}</Text>
+                  <View style={[s.prioBadge, { backgroundColor: colors.surfaceStrong }]}>
+                    <Icon name="more-horiz" size={16} color={colors.textDim} />
+                  </View>
                   <Text style={[s.prioName, { color: colors.textFaint }]}>Everything else, original order</Text>
                 </Animated.View>
               </Card>
             ) : (
-              <Text style={text.body}>Tap artists to move their tracks to the top. Add several to set a priority order.</Text>
+              <View style={s.hint}>
+                <Icon name="touch-app" size={22} color={colors.accent} />
+                <Text style={[text.body, { flex: 1 }]}>Tap artists to move their tracks to the top. Add several to set a priority order.</Text>
+              </View>
             )}
             <SearchField value={query} onChangeText={setQuery} placeholder="Search artists in this playlist" />
           </View>
@@ -100,27 +107,29 @@ export default function ArtistSelection() {
                   rank >= 0 && s.checkOn,
                 ]}
               >
-                {rank >= 0 ? <Text style={s.checkText}>{rank + 1}</Text> : null}
+                {rank >= 0 ? <Text style={s.checkText}>{rank + 1}</Text> : <Icon name="add" size={16} color={colors.textFaint} />}
               </Animated.View>
               <Text style={s.name} numberOfLines={1}>
                 {item.name}
               </Text>
-              <Text style={text.small}>{item.count}</Text>
+              <View style={s.count}>
+                <Text style={s.countText}>{item.count}</Text>
+              </View>
             </Pressable>
           );
         }}
       />
       <View style={[s.footer, { paddingBottom: space.lg + insets.bottom }]}>
-        <Button label={selected.length ? `Preview (${selected.length} selected)` : 'Select an artist'} onPress={preview} disabled={!selected.length} />
+        <Button icon={selected.length ? 'visibility' : undefined} label={selected.length ? `Preview (${selected.length} selected)` : 'Select an artist'} onPress={preview} disabled={!selected.length} />
       </View>
     </View>
   );
 }
 
-function IconButton({ label, a11y, onPress, disabled }: { label: string; a11y: string; onPress: () => void; disabled?: boolean }) {
+function IconButton({ icon, a11y, onPress, disabled }: { icon: IconName; a11y: string; onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={a11y} disabled={disabled} onPress={onPress} hitSlop={4} style={[s.icon, disabled && { opacity: 0.25 }]}>
-      <Text style={{ color: colors.text, fontSize: 14 }}>{label}</Text>
+      <Icon name={icon} size={22} color={colors.text} />
     </Pressable>
   );
 }
@@ -128,11 +137,15 @@ function IconButton({ label, a11y, onPress, disabled }: { label: string; a11y: s
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: space.lg, gap: space.md },
   name: { flex: 1, color: colors.text, fontSize: 16 },
-  check: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: colors.textFaint, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   checkText: { color: colors.accentText, fontWeight: '700', fontSize: 13 },
   prioRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: space.sm },
-  prioNum: { width: 24, color: colors.textFaint, fontVariant: ['tabular-nums'] },
+  prioBadge: { width: 26, height: 26, borderRadius: 13, marginRight: space.md, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  prioBadgeText: { color: colors.accentText, fontWeight: '700', fontSize: 13, fontVariant: ['tabular-nums'] },
+  hint: { flexDirection: 'row', gap: space.md, alignItems: 'center', padding: space.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: 'rgba(167,243,208,0.06)' },
+  count: { minWidth: 28, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  countText: { color: colors.textDim, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
   prioName: { flex: 1, color: colors.text, fontSize: 15 },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.lg, backgroundColor: 'rgba(10,10,11,0.94)', borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
