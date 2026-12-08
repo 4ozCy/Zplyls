@@ -5,11 +5,12 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmSheet } from '../../../components/confirm-sheet.tsx';
-import { Button, Glow, Icon, Message, ProgressBar, Stat, StatusPanel, TRACK_ROW_HEIGHT, TrackRow, text } from '../../../components/ui.tsx';
+import { Button, Glow, Icon, Message, ProgressBar, Stat, StatusPanel, TRACK_ROW_HEIGHT, TrackRow, text, footer } from '../../../components/ui.tsx';
 import { insertsFor, runInserts, type Insert } from '../../../core/dedupe.ts';
 import { planArtistRemoval, runRemoval, undoRemoval } from '../../../core/remove.ts';
 import type { Entry } from '../../../core/types.ts';
-import { enterFade, enterUp } from '../../../motion.ts';
+import { BeamBorder, flyIn, StageOrb } from '../../../components/vfx.tsx';
+import { enterFade } from '../../../motion.ts';
 import { editBlockReason, getState, request, setState, useSession } from '../../../session.ts';
 import { grantedScopes } from '../../../spotify/auth.ts';
 import { describeError } from '../../../spotify/http.ts';
@@ -148,8 +149,10 @@ export default function RemoveReview() {
         ListHeaderComponent={
           <View style={{ padding: space.lg, gap: space.lg }}>
             {phase.kind === 'review' ? (
-              <Animated.View entering={enterUp()} style={s.hero}>
-                <Glow color="rgba(252,165,165,0.14)" at="top right" height={220} />
+              <Animated.View entering={flyIn()}>
+              <BeamBorder color={colors.danger}>
+              <View style={s.hero}>
+                <Glow color="rgba(252,165,165,0.18)" at="top right" height={220} />
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
                   <Icon name="fact-check" size={18} color={colors.danger} />
                   <Text style={[type.status, { color: colors.danger }]}>REVIEW · NOTHING REMOVED YET</Text>
@@ -169,6 +172,8 @@ export default function RemoveReview() {
                     {plan.skippedLocal.length} matching local file{plan.skippedLocal.length === 1 ? '' : 's'} will stay: the API can’t remove local files.
                   </Text>
                 ) : null}
+              </View>
+              </BeamBorder>
               </Animated.View>
             ) : null}
             {blocked && phase.kind === 'review' ? (
@@ -183,13 +188,13 @@ export default function RemoveReview() {
         }
         ListEmptyComponent={phase.kind === 'review' ? <Message icon="person-off" title="No tracks match" body="Go back and pick at least one artist." /> : undefined}
         renderItem={({ item, index }) => (
-          <Animated.View entering={index < 10 ? enterUp(index * 25) : undefined}>
+          <Animated.View entering={index < 10 ? flyIn(index * 35) : undefined}>
             <TrackRow entry={item} index={item.pos} />
           </Animated.View>
         )}
       />
       {phase.kind === 'review' && n ? (
-        <View style={[s.footer, { paddingBottom: space.lg + insets.bottom }]}>
+        <View style={[footer, { paddingBottom: space.lg + insets.bottom }]}>
           <Button icon="delete-outline" kind="danger" label={`Remove ${label}`} onPress={() => setAsking(true)} disabled={!!blocked || scopes === null} />
         </View>
       ) : null}
@@ -216,8 +221,11 @@ export default function RemoveReview() {
 function Outcome({ phase, onUndo, onRetryUndo, onDone }: { phase: Phase; onUndo: (removed: string[]) => void; onRetryUndo: (p: Insert[]) => void; onDone: () => void }) {
   if (phase.kind === 'review') return null;
   const tracks = (c: number) => `${c} ${c === 1 ? 'track' : 'tracks'}`;
+  const orb =
+    phase.kind === 'done' || phase.kind === 'undone' ? (phase.verified ? 'success' : 'warning') : phase.kind === 'partial' || phase.kind === 'undoOwed' ? 'warning' : phase.kind === 'failed' ? 'error' : 'busy';
   return (
     <Animated.View entering={enterFade} key={phase.kind} style={{ gap: space.sm }}>
+      <StageOrb key={orb} tone={orb} value={phase.kind === 'working' && phase.total ? phase.done / phase.total : undefined} />
       {phase.kind === 'working' && (
         <StatusPanel tone="busy" title={phase.undo ? 'Putting tracks back…' : 'Removing tracks…'}>
           <ProgressBar value={phase.total ? phase.done / phase.total : 0} />
@@ -269,7 +277,6 @@ function Outcome({ phase, onUndo, onRetryUndo, onDone }: { phase: Phase; onUndo:
 }
 
 const s = StyleSheet.create({
-  hero: { gap: space.md, padding: space.lg, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: colors.bgRaised, borderColor: colors.border, borderWidth: 1, overflow: 'hidden' },
+  hero: { gap: space.md, padding: space.lg, overflow: 'hidden' },
   notice: { flexDirection: 'row', gap: space.sm, padding: space.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.warnSoft },
-  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.lg, backgroundColor: 'rgba(10,10,11,0.96)', borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
 });

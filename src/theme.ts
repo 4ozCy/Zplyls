@@ -41,5 +41,13 @@ export function tint(seed: string) {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
   const hue = h % 360;
-  return { bg: `hsl(${hue}, 38%, 22%)`, fg: `hsl(${hue}, 75%, 78%)`, soft: `hsla(${hue}, 38%, 22%, 0.4)` };
+  return {
+    bg: `hsl(${hue}, 38%, 22%)`,
+    fg: `hsl(${hue}, 75%, 78%)`,
+    soft: `hsla(${hue}, 38%, 22%, 0.4)`,
+    /** Gradient pair for artwork placeholders: lit corner to deep shadow (hue-shifted for depth). */
+    hi: `hsl(${hue}, 55%, 36%)`,
+    deep: `hsl(${(hue + 40) % 360}, 45%, 12%)`,
+    glow: `hsla(${hue}, 80%, 65%, 0.45)`,
+  };
 }

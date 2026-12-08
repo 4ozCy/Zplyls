@@ -3,14 +3,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Glow, Icon, Message, Segmented, Stat, TrackRow, text } from '../../../components/ui.tsx';
+import { Button, Glow, Icon, Message, Segmented, Stat, TrackRow, text, footer } from '../../../components/ui.tsx';
 import { planMoves } from '../../../core/plan.ts';
 import { groupByArtist, priorityGroupOf, restoreOrder, sortByAlbum, sortByArtistPriority } from '../../../core/sort.ts';
 import type { Entry } from '../../../core/types.ts';
+import { BeamBorder, flyIn } from '../../../components/vfx.tsx';
 import { enterUp } from '../../../motion.ts';
 import { editBlockReason, setState, useSession, type Plan } from '../../../session.ts';
 import { grantedScopes } from '../../../spotify/auth.ts';
-import { colors, radius, space, type } from '../../../theme.ts';
+import { colors, space, type } from '../../../theme.ts';
 
 function targetFor(plan: Plan, entries: Entry[]): { target: Entry[] } | { error: string } {
   switch (plan.mode) {
@@ -71,7 +72,9 @@ export default function Preview() {
         contentContainerStyle={{ paddingBottom: 170 + insets.bottom }}
         ListHeaderComponent={
           <View style={{ padding: space.lg, gap: space.md }}>
-            <Animated.View entering={enterUp()} style={s.hero}>
+            <Animated.View entering={flyIn()}>
+            <BeamBorder>
+            <View style={s.hero}>
               <Glow at="top right" height={200} />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
                 <Icon name="visibility" size={18} color={colors.accent} />
@@ -88,6 +91,8 @@ export default function Preview() {
                 {matching !== null ? <Stat label="matching tracks" value={matching} /> : null}
                 <Stat label="total items" value={entries.length} />
               </View>
+            </View>
+            </BeamBorder>
             </Animated.View>
             {unusual ? (
               <Text style={text.small}>
@@ -114,10 +119,11 @@ export default function Preview() {
         )}
         renderItem={({ item }) => {
           const i = indexOf.get(item.pos) ?? 0;
-          return <TrackRow entry={item} index={i} highlight={view === 'after' && item.pos !== i} />;
+          const row = <TrackRow entry={item} index={i} highlight={view === 'after' && item.pos !== i} />;
+          return i < 12 ? <Animated.View entering={flyIn(i * 35)}>{row}</Animated.View> : row;
         }}
       />
-      <Animated.View entering={enterUp(80)} style={[s.footer, { paddingBottom: space.lg + insets.bottom }]}>
+      <Animated.View entering={enterUp(80)} style={[footer, { paddingBottom: space.lg + insets.bottom }]}>
         {!moves.length ? <Text style={[text.small, { textAlign: 'center' }]}>Already in this order. Nothing to change.</Text> : null}
         <Button
           icon="check"
@@ -135,18 +141,7 @@ export default function Preview() {
 }
 
 const s = StyleSheet.create({
-  hero: { gap: space.md, padding: space.lg, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: colors.bgRaised, borderColor: colors.border, borderWidth: 1, overflow: 'hidden' },
-  header: { backgroundColor: colors.bg, paddingHorizontal: space.lg, paddingVertical: space.sm },
+  hero: { gap: space.md, padding: space.lg, overflow: 'hidden' },
+  header: { backgroundColor: 'rgba(10,10,11,0.86)', paddingHorizontal: space.lg, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(167,243,208,0.15)' },
   warn: { color: colors.warn, fontSize: 14, lineHeight: 20 },
-  footer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: space.lg,
-    gap: space.sm,
-    backgroundColor: 'rgba(10,10,11,0.94)',
-    borderTopColor: colors.border,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
 });

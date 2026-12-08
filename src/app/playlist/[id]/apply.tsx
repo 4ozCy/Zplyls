@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Button, ProgressBar, StatusPanel, text } from '../../../components/ui.tsx';
+import { StageOrb } from '../../../components/vfx.tsx';
 import { runMoves } from '../../../core/apply.ts';
 import { planMoves } from '../../../core/plan.ts';
 import type { Entry } from '../../../core/types.ts';
@@ -120,9 +121,13 @@ export default function Apply() {
 
   const busy = phase.kind === 'checking' || phase.kind === 'applying' || phase.kind === 'verifying';
   const what = undoing ? 'Undo' : 'Sort';
+  const orb =
+    phase.kind === 'success' ? (phase.verified ? 'success' : 'warning') : phase.kind === 'partial' ? 'warning' : phase.kind === 'failed' ? 'error' : 'busy';
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
+    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, flexGrow: 1, justifyContent: 'center' }}>
+      {/* Keyed by tone: the rings keep spinning across busy steps, outcomes land fresh. */}
+      <StageOrb key={orb} tone={orb} value={phase.kind === 'applying' && phase.total ? phase.done / phase.total : undefined} />
       <Animated.View key={phase.kind} entering={enterFade}>
         {phase.kind === 'checking' && (
           <StatusPanel tone="busy" title="Checking the playlist hasn’t changed…">

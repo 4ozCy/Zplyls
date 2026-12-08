@@ -9,6 +9,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { DUR, EASE_IN, EASE_OUT, SPRING } from '../motion.ts';
 import { colors, radius, space, type } from '../theme.ts';
 import { Button, Icon, type IconName } from './ui.tsx';
+import { flyIn, gradient, Halo } from './vfx.tsx';
 
 type Props = {
   visible: boolean;
@@ -85,14 +86,21 @@ export function ConfirmSheet({ visible, icon, title, points, confirmLabel, onCon
                 paddingTop: space.md,
                 paddingBottom: space.xl + insets.bottom,
                 gap: space.lg,
-                boxShadow: '0 -12px 40px rgba(0,0,0,0.5)',
+                boxShadow: '0 -12px 40px rgba(0,0,0,0.5), 0 -2px 30px rgba(252,165,165,0.18)',
+                ...gradient('radial-gradient(ellipse at top, rgba(252,165,165,0.16) 0%, rgba(252,165,165,0) 60%)'),
               },
               sheetStyle,
             ]}
           >
+            {/* Lit top edge. */}
+            <View
+              pointerEvents="none"
+              style={{ position: 'absolute', top: 0, left: '15%', right: '15%', height: 1, ...gradient('linear-gradient(90deg, rgba(252,165,165,0) 0%, rgba(252,165,165,0.9) 50%, rgba(252,165,165,0) 100%)') }}
+            />
             <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.surfaceStrong }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.dangerSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.dangerSoft, borderWidth: 1, borderColor: 'rgba(252,165,165,0.45)', alignItems: 'center', justifyContent: 'center' }}>
+                <Halo rgb="252,165,165" radius={26} />
                 <Icon name={icon} size={26} color={colors.danger} />
               </View>
               <Text style={[type.title, { flex: 1 }]} accessibilityRole="header">
@@ -100,11 +108,11 @@ export function ConfirmSheet({ visible, icon, title, points, confirmLabel, onCon
               </Text>
             </View>
             <View style={{ gap: space.md }}>
-              {points.map((p) => (
-                <View key={p.text} style={{ flexDirection: 'row', gap: space.md }}>
-                  <Icon name={p.icon} size={18} color={colors.textDim} />
+              {points.map((p, i) => (
+                <Animated.View key={p.text} entering={flyIn(120 + i * 70)} style={{ flexDirection: 'row', gap: space.md }}>
+                  <Icon name={p.icon} size={18} color={colors.danger} />
                   <Text style={[type.body, { flex: 1 }]}>{p.text}</Text>
-                </View>
+                </Animated.View>
               ))}
             </View>
             <View style={{ gap: space.sm, marginTop: space.xs }}>

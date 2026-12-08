@@ -3,8 +3,12 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
+import { Screen, type Mood } from '../components/vfx.tsx';
 import { initAuth, useSession } from '../session.ts';
 import { colors } from '../theme.ts';
+
+// Each screen gets its own living backdrop (screens stay opaque, so push transitions never show two at once).
+const MOOD: Record<string, Mood> = { 'playlist/[id]/remove': 'danger', 'playlist/[id]/remove-review': 'danger', 'playlist/[id]/duplicates': 'warn' };
 
 export default function RootLayout() {
   const auth = useSession((s) => s.auth);
@@ -24,9 +28,13 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar style="light" />
       <Stack
+        screenLayout={({ children, route }) => <Screen mood={MOOD[route.name]}>{children}</Screen>}
         screenOptions={{
-          headerStyle: { backgroundColor: colors.bg },
+          // The header floats over the backdrop; Screen pads content below it.
+          headerTransparent: true,
+          headerStyle: { backgroundColor: 'transparent' },
           headerTintColor: colors.text,
+          headerTitleStyle: { fontWeight: '700' },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: colors.bg },
           // Layered slide on Android (iOS keeps its native push); reduced motion gets a plain fade.

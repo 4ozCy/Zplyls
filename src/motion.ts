@@ -1,5 +1,5 @@
 // Shared motion values (from the expo-animation skill tables). Builders live at module scope so they aren't rebuilt per render.
-import { cubicBezier, Easing, FadeIn, FadeInDown, FadeOut, Keyframe, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import { cubicBezier, Easing, FadeIn, FadeInDown, FadeOut, Keyframe, LinearTransition, ReduceMotion, ZoomIn } from 'react-native-reanimated';
 
 /** Strong ease-out for CSS transitions. */
 export const CSS_EASE_OUT = cubicBezier(0.23, 1, 0.32, 1);
@@ -24,13 +24,17 @@ export const exitFade = FadeOut.duration(150);
 export const reflow = LinearTransition.duration(200).easing(EASE_OUT).reduceMotion(ReduceMotion.System);
 
 /** Rare confirmed-success moment: settle from 0.9 with a touch of overshoot. */
-export const popIn = new Keyframe({
-  0: { opacity: 0, transform: [{ scale: 0.9 }] },
-  60: { opacity: 1, transform: [{ scale: 1.04 }] },
-  100: { opacity: 1, transform: [{ scale: 1 }] },
-})
-  .duration(380)
-  .reduceMotion(ReduceMotion.System);
+// Web: Reanimated pins custom Keyframe entrances to `position: absolute` afterwards (layout collapses), so use a built-in.
+export const popIn =
+  process.env.EXPO_OS === 'web'
+    ? ZoomIn.duration(380).reduceMotion(ReduceMotion.System)
+    : new Keyframe({
+        0: { opacity: 0, transform: [{ scale: 0.9 }] },
+        60: { opacity: 1, transform: [{ scale: 1.04 }] },
+        100: { opacity: 1, transform: [{ scale: 1 }] },
+      })
+        .duration(380)
+        .reduceMotion(ReduceMotion.System);
 
 /** Counter change: new value rises in, old value rises out. Fast enough for rapid toggling. */
 export const rollIn = new Keyframe({

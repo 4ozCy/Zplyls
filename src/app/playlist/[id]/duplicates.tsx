@@ -5,10 +5,11 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmSheet } from '../../../components/confirm-sheet.tsx';
-import { Artwork, Button, Glow, Icon, Message, ProgressBar, Stat, StatusPanel, text } from '../../../components/ui.tsx';
+import { Artwork, Button, glass, Glow, Icon, Message, ProgressBar, Stat, StatusPanel, text, footer } from '../../../components/ui.tsx';
 import { planDedupe, runDedupe, runInserts, type Insert } from '../../../core/dedupe.ts';
 import type { Entry } from '../../../core/types.ts';
-import { enterFade, enterUp } from '../../../motion.ts';
+import { BeamBorder, flyIn, StageOrb } from '../../../components/vfx.tsx';
+import { enterFade } from '../../../motion.ts';
 import { editBlockReason, getState, request, setState, useSession } from '../../../session.ts';
 import { grantedScopes } from '../../../spotify/auth.ts';
 import { describeError } from '../../../spotify/http.ts';
@@ -116,13 +117,15 @@ export default function Duplicates() {
         contentContainerStyle={{ paddingBottom: 150 + insets.bottom }}
         ListHeaderComponent={
           <View style={{ padding: space.lg, gap: space.lg }}>
-            <Animated.View entering={enterUp()} style={s.hero}>
-              <Glow color={n ? 'rgba(253,230,138,0.12)' : 'rgba(167,243,208,0.14)'} at="top right" height={220} />
+            <Animated.View entering={flyIn()}>
+            <BeamBorder color={n ? colors.warn : colors.accent}>
+            <View style={s.hero}>
+              <Glow color={n ? 'rgba(253,230,138,0.16)' : 'rgba(167,243,208,0.16)'} at="top right" height={220} />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
                 <Icon name={n ? 'content-copy' : 'check-circle'} size={18} color={n ? colors.warn : colors.accent} />
                 <Text style={[type.status, { color: n ? colors.warn : colors.accent }]}>{n ? 'DUPLICATES FOUND' : 'NO DUPLICATES'}</Text>
               </View>
-              <Text style={type.display} numberOfLines={2}>
+              <Text style={[type.display, { textShadowColor: n ? 'rgba(253,230,138,0.45)' : 'rgba(167,243,208,0.45)', textShadowRadius: 22, textShadowOffset: { width: 0, height: 0 } }]} numberOfLines={2}>
                 {n ? copiesLabel : 'All clear'}
               </Text>
               <View style={{ flexDirection: 'row', gap: space.lg }}>
@@ -136,6 +139,8 @@ export default function Duplicates() {
                   {plan.skippedLocal} duplicated local file{plan.skippedLocal === 1 ? '' : 's'} left alone: Spotify’s API can’t add local files back.
                 </Text>
               ) : null}
+            </View>
+            </BeamBorder>
             </Animated.View>
             {blocked ? (
               <View style={s.notice}>
@@ -159,7 +164,7 @@ export default function Duplicates() {
         renderItem={({ item, index }) => <Group entry={item} copies={copies.get(item.uri!) ?? []} index={index} />}
       />
       {phase.kind === 'review' && n ? (
-        <View style={[s.footer, { paddingBottom: space.lg + insets.bottom }]}>
+        <View style={[footer, { paddingBottom: space.lg + insets.bottom }]}>
           <Button icon="delete-sweep" label={`Remove ${copiesLabel}`} kind="danger" onPress={() => setAsking(true)} disabled={!!blocked || scopes === null || busy} />
         </View>
       ) : null}
@@ -187,7 +192,7 @@ export default function Duplicates() {
 function Group({ entry, copies, index }: { entry: Entry; copies: Entry[]; index: number }) {
   const artists = entry.artists.map((a) => a.name).join(', ') || 'Unknown artist';
   return (
-    <Animated.View entering={index < 8 ? enterUp(index * 30) : undefined} style={s.group} accessible accessibilityLabel={`${entry.name} by ${artists}, ${copies.length} copies. Keeps position ${copies[0]?.pos + 1}.`}>
+    <Animated.View entering={index < 8 ? flyIn(index * 45) : undefined} style={s.group} accessible accessibilityLabel={`${entry.name} by ${artists}, ${copies.length} copies. Keeps position ${copies[0]?.pos + 1}.`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
         <Artwork uri={entry.image} size={44} seed={entry.album?.name ?? entry.name} />
         <View style={{ flex: 1 }}>
@@ -217,8 +222,10 @@ function Group({ entry, copies, index }: { entry: Entry; copies: Entry[]; index:
 
 function Result({ phase, onRetry }: { phase: Phase; onRetry: (pending: Insert[]) => void }) {
   if (phase.kind === 'review') return null;
+  const orb = phase.kind === 'done' ? (phase.verified ? 'success' : 'warning') : phase.kind === 'owed' ? 'warning' : phase.kind === 'failed' ? 'error' : 'busy';
   return (
     <Animated.View entering={enterFade} key={phase.kind}>
+      <StageOrb key={orb} tone={orb} value={phase.kind === 'working' && phase.total ? phase.done / phase.total : undefined} />
       {phase.kind === 'working' && (
         <StatusPanel tone="busy" title="Removing duplicates…">
           <ProgressBar value={phase.total ? phase.done / phase.total : 0} />
@@ -256,22 +263,12 @@ function Result({ phase, onRetry }: { phase: Phase; onRetry: (pending: Insert[])
 }
 
 const s = StyleSheet.create({
-  hero: { gap: space.md, padding: space.lg, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: colors.bgRaised, borderColor: colors.border, borderWidth: 1, overflow: 'hidden' },
+  hero: { gap: space.md, padding: space.lg, overflow: 'hidden' },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   notice: { flexDirection: 'row', gap: space.sm, padding: space.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.warnSoft },
-  group: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md },
+  group: { ...glass, gap: space.sm, marginHorizontal: space.lg, marginBottom: space.sm, padding: space.md, borderRadius: radius.lg, borderCurve: 'continuous' },
   copy: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
-  keep: { backgroundColor: colors.accentSoft, borderColor: 'rgba(167,243,208,0.25)' },
-  drop: { backgroundColor: colors.dangerSoft, borderColor: 'rgba(252,165,165,0.22)' },
+  keep: { backgroundColor: colors.accentSoft, borderColor: 'rgba(167,243,208,0.4)', boxShadow: '0 0 12px rgba(167,243,208,0.25)' },
+  drop: { backgroundColor: colors.dangerSoft, borderColor: 'rgba(252,165,165,0.35)' },
   copyText: { fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  footer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: space.lg,
-    backgroundColor: 'rgba(10,10,11,0.96)',
-    borderTopColor: colors.border,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
 });
