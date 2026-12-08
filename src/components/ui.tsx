@@ -2,10 +2,10 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { Entry } from '../core/types.ts';
-import { CSS_EASE_IN_OUT, CSS_EASE_OUT, enterFade, popIn } from '../motion.ts';
+import { CSS_EASE_IN_OUT, CSS_EASE_OUT, enterFade, popIn, rollIn, rollOut } from '../motion.ts';
 import { colors, radius, space, tint, type as typeRole } from '../theme.ts';
 
 export type IconName = keyof typeof MaterialIcons.glyphMap;
@@ -117,6 +117,19 @@ export function Artwork({ uri, size, seed = '', icon = 'music-note' }: { uri: st
   return (
     <View style={{ width: size, height: size, borderRadius: r, borderCurve: 'continuous', backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={icon} size={Math.round(size * 0.45)} color={t.fg} />
+    </View>
+  );
+}
+
+/** Round initials badge for an artist, tinted from the name like playlist artwork. */
+export function ArtistAvatar({ name, size = 40 }: { name: string; size?: number }) {
+  const t = tint(name);
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?';
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: t.fg, fontSize: size * 0.36, fontWeight: '800' }} allowFontScaling={false}>
+        {initials}
+      </Text>
     </View>
   );
 }
@@ -252,6 +265,20 @@ export function StatusPanel({ tone, title, children }: { tone: Tone; title: stri
         </View>
       </View>
       {children}
+    </View>
+  );
+}
+
+/** A number that rolls up when it changes (old value slides out, new one in). Placeholder text sizes the box. */
+export function RollingNumber({ value, style }: { value: number; style?: StyleProp<TextStyle> }) {
+  return (
+    <View style={{ overflow: 'hidden' }} accessibilityLiveRegion="polite">
+      <Text style={[style, { opacity: 0 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {value}
+      </Text>
+      <Animated.Text key={value} entering={rollIn} exiting={rollOut} style={[style, { position: 'absolute', left: 0, top: 0 }]}>
+        {value}
+      </Animated.Text>
     </View>
   );
 }

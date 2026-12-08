@@ -140,13 +140,16 @@ export default function PlaylistDetails() {
             <View style={{ flexDirection: 'row', gap: space.sm }}>
               <Tile icon="album" label="By album" disabled={!entries.length} onPress={() => preview({ mode: 'album', priorities: [], label: 'Sorted by album' })} />
               <Tile icon="groups" label="Group artists" disabled={!entries.length} onPress={() => preview({ mode: 'groupArtist', priorities: [], label: 'Grouped by artist' })} />
+            </View>
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
               <Tile
                 icon="content-copy"
                 label={extraCopies ? `${extraCopies} duplicate${extraCopies === 1 ? '' : 's'}` : 'No duplicates'}
-                badge={extraCopies > 0}
+                tone={extraCopies > 0 ? 'warn' : undefined}
                 disabled={!entries.length}
                 onPress={() => router.push({ pathname: '/playlist/[id]/duplicates', params: { id } })}
               />
+              <Tile icon="person-remove" label="Remove by artist" tone="danger" disabled={!entries.length} onPress={() => router.push({ pathname: '/playlist/[id]/remove', params: { id } })} />
             </View>
           </Animated.View>
           {snapshots.length ? (
@@ -190,12 +193,12 @@ export default function PlaylistDetails() {
   );
 }
 
-function Tile({ icon, label, onPress, disabled, badge }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; badge?: boolean }) {
+function Tile({ icon, label, onPress, disabled, tone }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; tone?: 'warn' | 'danger' }) {
   return (
     <View style={{ flex: 1 }}>
     <PressableScale accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={s.tile}>
       <View>
-        <Icon name={icon} size={24} color={badge ? colors.warn : colors.text} />
+        <Icon name={icon} size={24} color={tone === 'warn' ? colors.warn : tone === 'danger' ? colors.danger : colors.text} />
       </View>
       <Text style={s.tileText} numberOfLines={2}>
         {label}

@@ -31,3 +31,17 @@ export const popIn = new Keyframe({
 })
   .duration(380)
   .reduceMotion(ReduceMotion.System);
+
+/** Counter change: new value rises in, old value rises out. Fast enough for rapid toggling. */
+export const rollIn = new Keyframe({
+  0: { opacity: 0, transform: [{ translateY: 14 }] },
+  100: { opacity: 1, transform: [{ translateY: 0 }], easing: EASE_OUT },
+})
+  .duration(DUR.state)
+  .reduceMotion(ReduceMotion.System);
+export const rollOut = new Keyframe({
+  0: { opacity: 1, transform: [{ translateY: 0 }] },
+  100: { opacity: 0, transform: [{ translateY: -14 }], easing: EASE_IN },
+})
+  .duration(DUR.press)
+  .reduceMotion(ReduceMotion.System);

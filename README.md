@@ -73,6 +73,16 @@ Spotify's remove endpoint takes song URIs, not positions, so it deletes *every* 
 - Duplicated local files are left alone, because the API can't add local files back.
 - The order before removal is saved on the phone first. The result is verified by re-reading the playlist.
 
+## Removing songs by artist
+
+**Remove by artist** on a playlist: pick one or more artists, review the exact tracks, confirm.
+
+- A track is removed when any of its credited artists is selected (an episode matches by its show). Every copy of a matching track goes. The playlist is changed, your Spotify library is not.
+- Local files are left alone (the API can't remove them), and the screen says how many.
+- The order before removal is saved on the phone first, and the playlist must be unchanged since it was loaded, or nothing is removed.
+- Requests go in batches of 100. If one fails part-way, the app says exactly how many were removed.
+- **Undo** re-adds every removed copy at its original position (they get a new "date added"). The result is verified by re-reading the playlist.
+
 ## Development
 
 ```sh
