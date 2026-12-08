@@ -27,7 +27,7 @@ export default function ArtistSelection() {
     return q ? all.filter((a) => a.name.toLowerCase().includes(q)) : all;
   }, [all, query]);
 
-  if (!entries) return <Message title="Playlist not loaded" body="Go back and open the playlist again." />;
+  if (!entries) return <Message icon="queue-music" title="Playlist not loaded" body="Go back and open the playlist again." />;
 
   const toggle = (a: Artist) => {
     Haptics.selectionAsync();
@@ -95,7 +95,7 @@ export default function ArtistSelection() {
             <SearchField value={query} onChangeText={setQuery} placeholder="Search artists in this playlist" />
           </View>
         }
-        ListEmptyComponent={<Message title={query ? 'No matching artists' : 'No artist information in this playlist'} />}
+        ListEmptyComponent={<Message icon={query ? "search-off" : "person-off"} title={query ? "No matching artists" : "No artist information in this playlist"} />}
         renderItem={({ item }) => {
           const rank = selected.findIndex((x) => x.key === item.key);
           return (

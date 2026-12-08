@@ -2,17 +2,17 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { Keyframe } from 'react-native-reanimated';
-import { Button, Card, ProgressBar, text, Icon } from '../../../components/ui.tsx';
+import Animated from 'react-native-reanimated';
+import { Button, ProgressBar, StatusPanel, text } from '../../../components/ui.tsx';
 import { runMoves } from '../../../core/apply.ts';
 import { planMoves } from '../../../core/plan.ts';
 import type { Entry } from '../../../core/types.ts';
-import { enterUp } from '../../../motion.ts';
+import { enterFade } from '../../../motion.ts';
 import { getState, request, setState } from '../../../session.ts';
 import { describeError } from '../../../spotify/http.ts';
 import { getEntries, getSnapshotId, reorder } from '../../../spotify/playlists.ts';
 import { saveSnapshot } from '../../../storage.ts';
-import { colors, space } from '../../../theme.ts';
+import { space } from '../../../theme.ts';
 
 type Phase =
   | { kind: 'checking' }
@@ -123,47 +123,48 @@ export default function Apply() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
-      <Animated.View key={phase.kind} entering={enterUp()}>
-      <Card style={{ gap: space.md }}>
-        {phase.kind === 'checking' && <Text style={text.h2}>Checking the playlist hasn’t changed…</Text>}
+      <Animated.View key={phase.kind} entering={enterFade}>
+        {phase.kind === 'checking' && (
+          <StatusPanel tone="busy" title="Checking the playlist hasn’t changed…">
+            <Text style={text.body}>Comparing with the version you previewed before writing anything.</Text>
+          </StatusPanel>
+        )}
         {phase.kind === 'applying' && (
-          <>
-            <Text style={text.h2}>{undoing ? 'Restoring original order…' : 'Reordering on Spotify…'}</Text>
+          <StatusPanel tone="busy" title={undoing ? 'Restoring original order…' : 'Reordering on Spotify…'}>
             <ProgressBar value={phase.total ? phase.done / phase.total : 0} />
             <Text style={text.body}>
               {phase.done} of {phase.total} requests confirmed by Spotify. Keep the app open.
             </Text>
-          </>
+          </StatusPanel>
         )}
-        {phase.kind === 'verifying' && <Text style={text.h2}>Verifying the new order…</Text>}
+        {phase.kind === 'verifying' && (
+          <StatusPanel tone="busy" title="Verifying the new order…">
+            <Text style={text.body}>Re-reading the playlist from Spotify.</Text>
+          </StatusPanel>
+        )}
         {phase.kind === 'success' && (
-          <>
-            <Animated.View entering={popIn} style={s.badge}>
-              <Icon name="check" size={30} color={colors.accentText} />
-            </Animated.View>
-            <Text style={[text.h2, { color: colors.accent }]}>{what} applied</Text>
+          <StatusPanel tone={phase.verified ? 'success' : 'warning'} title={`${what} applied`}>
             <Text style={text.body}>
               Spotify confirmed all {phase.total} reorder requests.{' '}
               {phase.verified ? 'Re-reading the playlist shows the expected order.' : 'Re-reading the playlist did not match the expected order. It may have been edited at the same time; check it in Spotify.'}
             </Text>
-          </>
+          </StatusPanel>
         )}
         {phase.kind === 'partial' && (
-          <>
-            <Text style={[text.h2, { color: colors.warn }]}>{what} partly applied</Text>
-            <Text style={text.body}>
+          <StatusPanel tone="warning" title={`${what} partly applied`}>
+            <Text style={text.body} selectable>
               Spotify confirmed {phase.done} of {phase.total} requests, then failed: {phase.error}
             </Text>
             <Text style={text.body}>No tracks were removed. Each request only moves tracks, so the playlist is complete but only partly sorted.</Text>
-          </>
+          </StatusPanel>
         )}
         {phase.kind === 'failed' && (
-          <>
-            <Text style={[text.h2, { color: colors.danger }]}>{what} not applied</Text>
-            <Text style={text.body}>{phase.error}</Text>
-          </>
+          <StatusPanel tone="error" title={`${what} not applied`}>
+            <Text style={text.body} selectable>
+              {phase.error}
+            </Text>
+          </StatusPanel>
         )}
-      </Card>
       </Animated.View>
 
       {!busy && (
@@ -181,14 +182,6 @@ export default function Apply() {
   );
 }
 
-// Rare success moment, so it gets the delight budget: settle from 0.9 with a touch of overshoot.
-const popIn = new Keyframe({
-  0: { opacity: 0, transform: [{ scale: 0.9 }] },
-  60: { opacity: 1, transform: [{ scale: 1.04 }] },
-  100: { opacity: 1, transform: [{ scale: 1 }] },
-}).duration(380);
-
 const s = StyleSheet.create({
   center: { textAlign: 'center' },
-  badge: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
 });

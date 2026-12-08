@@ -5,8 +5,8 @@ import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { Entry } from '../core/types.ts';
-import { CSS_EASE_IN_OUT, CSS_EASE_OUT, enterFade } from '../motion.ts';
-import { colors, radius, space, tint } from '../theme.ts';
+import { CSS_EASE_IN_OUT, CSS_EASE_OUT, enterFade, popIn } from '../motion.ts';
+import { colors, radius, space, tint, type as typeRole } from '../theme.ts';
 
 export type IconName = keyof typeof MaterialIcons.glyphMap;
 export function Icon({ name, size = 20, color = colors.text }: { name: IconName; size?: number; color?: string }) {
@@ -55,12 +55,13 @@ export function Button({
   label: string;
   icon?: IconName;
   onPress: () => void;
-  kind?: 'primary' | 'secondary' | 'danger';
+  /** danger: opens a destructive flow. destructive: the final, irreversible confirm. */
+  kind?: 'primary' | 'secondary' | 'danger' | 'destructive';
   disabled?: boolean;
   busy?: boolean;
 }) {
   const primary = kind === 'primary';
-  const fg = primary ? colors.accentText : kind === 'danger' ? colors.danger : colors.text;
+  const fg = primary ? colors.accentText : kind === 'destructive' ? colors.dangerText : kind === 'danger' ? colors.danger : colors.text;
   return (
     <PressableScale
       accessibilityRole="button"
@@ -68,7 +69,7 @@ export function Button({
       accessibilityState={{ disabled: !!disabled, busy: !!busy }}
       disabled={disabled || busy}
       onPress={onPress}
-      style={[s.button, primary ? s.buttonPrimary : kind === 'danger' ? s.buttonDanger : s.buttonSecondary]}
+      style={[s.button, primary ? s.buttonPrimary : kind === 'destructive' ? s.buttonDestructive : kind === 'danger' ? s.buttonDanger : s.buttonSecondary]}
     >
       {busy ? (
         <ActivityIndicator color={fg} />
@@ -187,14 +188,81 @@ export function TrackRow({ entry, index, highlight }: { entry: Entry; index?: nu
   );
 }
 
-export function Message({ title, body, loading, action }: { title: string; body?: string; loading?: boolean; action?: ReactNode }) {
+export function Message({ title, body, loading, action, icon }: { title: string; body?: string; loading?: boolean; action?: ReactNode; icon?: IconName }) {
   return (
     <Animated.View entering={enterFade} style={s.message} accessibilityLiveRegion="polite">
       {loading && <ActivityIndicator color={colors.textDim} style={{ marginBottom: space.md }} />}
-      <Text style={s.messageTitle}>{title}</Text>
-      {body ? <Text style={s.messageBody}>{body}</Text> : null}
+      {icon && !loading ? (
+        <View style={s.messageIcon}>
+          <Icon name={icon} size={28} color={colors.textDim} />
+        </View>
+      ) : null}
+      <Text style={s.messageTitle} selectable>
+        {title}
+      </Text>
+      {body ? (
+        <Text style={s.messageBody} selectable>
+          {body}
+        </Text>
+      ) : null}
       {action ? <View style={{ marginTop: space.lg, alignSelf: 'stretch' }}>{action}</View> : null}
     </Animated.View>
+  );
+}
+
+/**
+ * Static ambient light behind a focal area: one radial gradient, no animation, ignores touches.
+ * Where gradients aren't rendered (old arch, some web builds) it simply isn't there.
+ */
+export function Glow({ color = 'rgba(167,243,208,0.16)', at = 'top left', height = 320 }: { color?: string; at?: string; height?: number }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, height, experimental_backgroundImage: `radial-gradient(ellipse at ${at}, ${color} 0%, transparent 70%)` }}
+    />
+  );
+}
+
+export type Tone = 'busy' | 'success' | 'warning' | 'error';
+const TONE: Record<Tone, { color: string; soft: string; icon: IconName | null; label: string }> = {
+  busy: { color: colors.accent, soft: colors.accentSoft, icon: null, label: 'In progress' },
+  success: { color: colors.success, soft: colors.accentSoft, icon: 'check', label: 'Done' },
+  warning: { color: colors.warn, soft: colors.warnSoft, icon: 'priority-high', label: 'Needs attention' },
+  error: { color: colors.danger, soft: colors.dangerSoft, icon: 'close', label: 'Failed' },
+};
+
+/**
+ * One panel for every operation outcome. Tone is always stated in words (status label + title),
+ * never by colour or icon alone. Only a confirmed success gets the pop.
+ */
+export function StatusPanel({ tone, title, children }: { tone: Tone; title: string; children?: ReactNode }) {
+  const t = TONE[tone];
+  return (
+    <View style={[s.status, { borderColor: t.soft }]} accessibilityLiveRegion="polite">
+      <View style={[s.statusEdge, { backgroundColor: t.color }]} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        <Animated.View entering={tone === 'success' ? popIn : enterFade} style={[s.statusBadge, { backgroundColor: t.soft }]}>
+          {t.icon ? <Icon name={t.icon} size={24} color={t.color} /> : <ActivityIndicator color={t.color} />}
+        </Animated.View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[typeRole.status, { color: t.color }]}>{t.label.toUpperCase()}</Text>
+          <Text style={typeRole.title} selectable>
+            {title}
+          </Text>
+        </View>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** Large figure + label for real counts. */
+export function Stat({ value, label, color = colors.text }: { value: number | string; label: string; color?: string }) {
+  return (
+    <View style={{ flex: 1, gap: 2 }}>
+      <Text style={[typeRole.number, { color }]}>{value}</Text>
+      <Text style={typeRole.meta}>{label}</Text>
+    </View>
   );
 }
 
@@ -270,6 +338,7 @@ const s = StyleSheet.create({
   card: { borderCurve: 'continuous', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.lg },
   button: { minHeight: 50, borderRadius: radius.md, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   buttonPrimary: { backgroundColor: colors.accent, boxShadow: '0 6px 24px rgba(167,243,208,0.18)' },
+  buttonDestructive: { backgroundColor: colors.danger },
   buttonDanger: { backgroundColor: 'rgba(252,165,165,0.08)', borderColor: 'rgba(252,165,165,0.22)', borderWidth: StyleSheet.hairlineWidth },
   buttonSecondary: { backgroundColor: colors.surfaceStrong, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
   buttonText: { fontSize: 16, fontWeight: '600' },
@@ -293,6 +362,10 @@ const s = StyleSheet.create({
   title: { color: colors.text, fontSize: 15, fontWeight: '500' },
   sub: { color: colors.textDim, fontSize: 13, marginTop: 2 },
   message: { padding: space.xl, alignItems: 'center' },
+  messageIcon: { width: 64, height: 64, borderRadius: 32, marginBottom: space.lg, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  status: { gap: space.md, padding: space.lg, paddingLeft: space.lg + 4, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, backgroundColor: colors.bgRaised, overflow: 'hidden' },
+  statusEdge: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
+  statusBadge: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   messageTitle: { color: colors.text, fontSize: 17, fontWeight: '600', textAlign: 'center' },
   messageBody: { color: colors.textDim, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: space.sm },
   progressTrack: { height: 6, borderRadius: 3, backgroundColor: colors.surfaceStrong, overflow: 'hidden' },

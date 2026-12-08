@@ -1,15 +1,17 @@
 import { router, Stack } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Animated from 'react-native-reanimated';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { Artwork, Button, Chip, Icon, Message, PressableScale, SearchField, SkeletonRows, text } from '../components/ui.tsx';
+import { Artwork, Button, Chip, Glow, Icon, Message, PressableScale, SearchField, SkeletonRows, Stat, text } from '../components/ui.tsx';
 import { request, setState, useSession } from '../session.ts';
 import { describeError } from '../spotify/http.ts';
 import { getEditablePlaylists, getMe, type PlaylistMeta } from '../spotify/playlists.ts';
 import { enterUp } from '../motion.ts';
-import { colors, radius, space } from '../theme.ts';
+import { colors, radius, space, type } from '../theme.ts';
 
 export default function Home() {
+  const headerHeight = useHeaderHeight();
   const me = useSession((s) => s.me);
   const [playlists, setPlaylists] = useState<PlaylistMeta[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +49,8 @@ export default function Home() {
     <View style={{ flex: 1 }}>
       <Stack.Screen
         options={{
+          title: '',
+          headerTransparent: true,
           headerRight: () => (
             <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12} onPress={() => router.push('/settings')} style={{ padding: 4 }}>
               <Icon name="settings" size={22} color={colors.textDim} />
@@ -60,23 +64,42 @@ export default function Home() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.textDim} colors={[colors.accent]} progressBackgroundColor={colors.bg} />}
         contentContainerStyle={{ paddingBottom: space.xl }}
         ListHeaderComponent={
-          <Animated.View entering={enterUp()} style={{ padding: space.lg, gap: space.md }}>
-            {me ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
-                <Chip icon="check-circle" color={colors.accent} label={me.display_name ?? me.id} />
-                {playlists ? <Chip icon="queue-music" label={`${playlists.length} editable`} /> : null}
+          <View>
+            <Glow height={360} />
+            <Animated.View entering={enterUp()} style={{ paddingHorizontal: space.lg, paddingTop: headerHeight + space.sm, paddingBottom: space.lg, gap: space.lg }}>
+              <View style={{ gap: space.sm }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                  <View style={{ width: 22, height: 22, borderRadius: 6, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name="queue-music" size={15} color={colors.accentText} />
+                  </View>
+                  <Text style={[type.status, { color: colors.textDim, letterSpacing: 2 }]}>ZPLYLS</Text>
+                </View>
+                <Text style={type.display} accessibilityRole="header">
+                  Your playlists
+                </Text>
+                <Text style={text.body}>Pick one to sort it, restore a saved order or clear out duplicate songs.</Text>
               </View>
-            ) : null}
-            <SearchField value={query} onChangeText={setQuery} placeholder="Search playlists" />
-          </Animated.View>
+              {playlists ? (
+                <View style={{ flexDirection: 'row', gap: space.lg, paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}>
+                  <Stat value={playlists.length} label={playlists.length === 1 ? 'editable playlist' : 'editable playlists'} />
+                  <Stat value={playlists.reduce((n, p) => n + p.total, 0).toLocaleString()} label="items in them" />
+                </View>
+              ) : null}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
+                {me ? <Chip icon="check-circle" color={colors.accent} label={`Connected · ${me.display_name ?? me.id}`} /> : null}
+              </View>
+              <SearchField value={query} onChangeText={setQuery} placeholder="Search playlists" />
+            </Animated.View>
+          </View>
         }
         ListEmptyComponent={
           error ? (
-            <Message title="Couldn't load playlists" body={error} action={<Button label="Try again" kind="secondary" onPress={() => (setError(null), load())} />} />
+            <Message icon="cloud-off" title="Couldn't load playlists" body={error} action={<Button label="Try again" kind="secondary" onPress={() => (setError(null), load())} />} />
           ) : playlists === null ? (
             <SkeletonRows />
           ) : (
             <Message
+              icon={query ? 'search-off' : 'library-music'}
               title={query ? 'No matching playlists' : 'No editable playlists'}
               body={query ? undefined : 'Zplyls lists playlists you own or collaborate on. Spotify does not allow reordering anyone else’s.'}
             />

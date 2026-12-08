@@ -1,19 +1,20 @@
 import * as Haptics from 'expo-haptics';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Message, ProgressBar, TRACK_ROW_HEIGHT, TrackRow, text } from '../../../components/ui.tsx';
+import { ConfirmSheet } from '../../../components/confirm-sheet.tsx';
+import { Artwork, Button, Glow, Icon, Message, ProgressBar, Stat, StatusPanel, text } from '../../../components/ui.tsx';
 import { planDedupe, runDedupe, runInserts, type Insert } from '../../../core/dedupe.ts';
 import type { Entry } from '../../../core/types.ts';
-import { enterUp } from '../../../motion.ts';
+import { enterFade, enterUp } from '../../../motion.ts';
 import { editBlockReason, getState, request, setState, useSession } from '../../../session.ts';
 import { grantedScopes } from '../../../spotify/auth.ts';
 import { describeError } from '../../../spotify/http.ts';
 import { getEntries, getSnapshotId, insertItems, removeItems } from '../../../spotify/playlists.ts';
 import { saveSnapshot } from '../../../storage.ts';
-import { colors, space } from '../../../theme.ts';
+import { colors, radius, space, type } from '../../../theme.ts';
 
 type Phase =
   | { kind: 'review' }
@@ -27,6 +28,7 @@ export default function Duplicates() {
   const { playlist, entries, me } = useSession((s) => s);
   const [scopes, setScopes] = useState<string[] | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'review' });
+  const [asking, setAsking] = useState(false);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -40,7 +42,7 @@ export default function Duplicates() {
     return byUri;
   }, [plan]);
 
-  if (!playlist || playlist.id !== id) return <Message title="Playlist not loaded" body="Go back and open the playlist again." />;
+  if (!playlist || playlist.id !== id) return <Message icon="queue-music" title="Playlist not loaded" body="Go back and open the playlist again." />;
 
   const blocked = editBlockReason(playlist, me, scopes);
   const busy = phase.kind === 'working';
@@ -100,121 +102,176 @@ export default function Duplicates() {
     await finish(res.pending, res.error);
   }
 
-  const confirm = () =>
-    Alert.alert(
-      `Remove ${plan.extras.length} extra ${plan.extras.length === 1 ? 'copy' : 'copies'}?`,
-      'Spotify can only remove a song by deleting every copy of it, so Zplyls deletes each duplicated song and puts one copy back where the first one was. Those songs get a new "date added". The original order is saved on this phone first.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Remove', style: 'destructive', onPress: run },
-      ],
-    );
-
   const groups = plan.kept;
+  const n = plan.extras.length;
+  const copiesLabel = `${n} extra ${n === 1 ? 'copy' : 'copies'}`;
 
   return (
     <View style={{ flex: 1 }}>
       <FlatList
         data={phase.kind === 'review' ? groups : []}
-        keyExtractor={(e) => String(e.pos)}
-        getItemLayout={(_, i) => ({ length: TRACK_ROW_HEIGHT + 20, offset: (TRACK_ROW_HEIGHT + 20) * i, index: i })}
-        contentContainerStyle={{ paddingBottom: 140 + insets.bottom }}
+        keyExtractor={(e) => e.uri!}
+        initialNumToRender={10}
+        windowSize={7}
+        contentContainerStyle={{ paddingBottom: 150 + insets.bottom }}
         ListHeaderComponent={
-          <Animated.View entering={enterUp()} style={{ padding: space.lg, gap: space.md }}>
-            <Card style={{ flexDirection: 'row' }}>
-              <Stat label="Duplicated songs" value={groups.length} />
-              <Stat label="Extra copies" value={plan.extras.length} />
-            </Card>
-            {plan.skippedLocal ? (
-              <Text style={text.small}>
-                {plan.skippedLocal} duplicated local file{plan.skippedLocal === 1 ? '' : 's'} left alone: Spotify’s API can’t add local files back.
+          <View style={{ padding: space.lg, gap: space.lg }}>
+            <Animated.View entering={enterUp()} style={s.hero}>
+              <Glow color={n ? 'rgba(253,230,138,0.12)' : 'rgba(167,243,208,0.14)'} at="top right" height={220} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                <Icon name={n ? 'content-copy' : 'check-circle'} size={18} color={n ? colors.warn : colors.accent} />
+                <Text style={[type.status, { color: n ? colors.warn : colors.accent }]}>{n ? 'DUPLICATES FOUND' : 'NO DUPLICATES'}</Text>
+              </View>
+              <Text style={type.display} numberOfLines={2}>
+                {n ? copiesLabel : 'All clear'}
               </Text>
+              <View style={{ flexDirection: 'row', gap: space.lg }}>
+                <Stat value={groups.length} label={groups.length === 1 ? 'song repeated' : 'songs repeated'} />
+                <Stat value={entries.length} label="items checked" />
+              </View>
+              <View style={s.rule} />
+              <Text style={text.small}>Same Spotify track = duplicate. A single and its album version are different tracks, so they don’t count.</Text>
+              {plan.skippedLocal ? (
+                <Text style={text.small}>
+                  {plan.skippedLocal} duplicated local file{plan.skippedLocal === 1 ? '' : 's'} left alone: Spotify’s API can’t add local files back.
+                </Text>
+              ) : null}
+            </Animated.View>
+            {blocked ? (
+              <View style={s.notice}>
+                <Icon name="lock-outline" size={18} color={colors.warn} />
+                <Text style={{ color: colors.warn, fontSize: 14, lineHeight: 20, flex: 1 }}>{blocked}</Text>
+              </View>
             ) : null}
-            <Text style={text.small}>Duplicates are entries with the same Spotify track. Different versions of a song (single vs album) count as different tracks.</Text>
-            {blocked ? <Text style={{ color: colors.warn, fontSize: 14, lineHeight: 20 }}>{blocked}</Text> : null}
             <Result phase={phase} onRetry={retry} />
-          </Animated.View>
-        }
-        ListEmptyComponent={phase.kind === 'review' ? <Message title="No duplicates" body="Every track in this playlist appears once." /> : undefined}
-        renderItem={({ item }) => (
-          <View>
-            <TrackRow entry={item} index={item.pos} />
-            <Text style={[text.small, { paddingLeft: 52 + space.lg + space.md, marginTop: -6, height: 26 }]} numberOfLines={1}>
-              {copies.get(item.uri!)?.length} copies · positions {copies.get(item.uri!)?.map((c) => `#${c.pos + 1}`).join(', ')}
-            </Text>
+            {phase.kind === 'review' && groups.length ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                <Text style={text.label}>Review</Text>
+                <View style={[s.rule, { flex: 1 }]} />
+                <Text style={text.small}>first copy stays</Text>
+              </View>
+            ) : null}
           </View>
-        )}
+        }
+        ListEmptyComponent={
+          phase.kind === 'review' ? <Message icon="done-all" title="Nothing to remove" body="Every Spotify track in this playlist appears once." /> : undefined
+        }
+        renderItem={({ item, index }) => <Group entry={item} copies={copies.get(item.uri!) ?? []} index={index} />}
       />
-      {phase.kind === 'review' && plan.extras.length ? (
-        <View
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            padding: space.lg,
-            paddingBottom: space.lg + insets.bottom,
-            backgroundColor: 'rgba(10,10,11,0.94)',
-            borderTopColor: colors.border,
-            borderTopWidth: 0.5,
-          }}
-        >
-          <Button icon="delete-sweep" label={`Remove ${plan.extras.length} extra ${plan.extras.length === 1 ? 'copy' : 'copies'}`} kind="danger" onPress={confirm} disabled={!!blocked || scopes === null || busy} />
+      {phase.kind === 'review' && n ? (
+        <View style={[s.footer, { paddingBottom: space.lg + insets.bottom }]}>
+          <Button icon="delete-sweep" label={`Remove ${copiesLabel}`} kind="danger" onPress={() => setAsking(true)} disabled={!!blocked || scopes === null || busy} />
         </View>
       ) : null}
+      <ConfirmSheet
+        visible={asking}
+        icon="delete-sweep"
+        title={`Remove ${copiesLabel}?`}
+        points={[
+          { icon: 'looks-one', text: 'The first copy of each song stays where it is. Later copies are removed.' },
+          { icon: 'schedule', text: 'Spotify can only remove a song by deleting every copy, so Zplyls deletes each duplicated song and puts one copy back. Those songs get a new “date added”.' },
+          { icon: 'save', text: 'The current order is saved on this phone first. If saving fails, nothing is changed.' },
+        ]}
+        confirmLabel="Remove"
+        onCancel={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          run();
+        }}
+      />
     </View>
+  );
+}
+
+/** One duplicated song: what it is, then every copy with what happens to it (existing rule: first copy stays). */
+function Group({ entry, copies, index }: { entry: Entry; copies: Entry[]; index: number }) {
+  const artists = entry.artists.map((a) => a.name).join(', ') || 'Unknown artist';
+  return (
+    <Animated.View entering={index < 8 ? enterUp(index * 30) : undefined} style={s.group} accessible accessibilityLabel={`${entry.name} by ${artists}, ${copies.length} copies. Keeps position ${copies[0]?.pos + 1}.`}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        <Artwork uri={entry.image} size={44} seed={entry.album?.name ?? entry.name} />
+        <View style={{ flex: 1 }}>
+          <Text style={type.rowTitle} numberOfLines={1}>
+            {entry.name}
+          </Text>
+          <Text style={type.meta} numberOfLines={1}>
+            {artists}
+            {entry.album ? ` · ${entry.album.name}` : ''}
+          </Text>
+        </View>
+        <Text style={[type.meta, { fontVariant: ['tabular-nums'] }]}>×{copies.length}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: 44 + space.md }}>
+        {copies.map((c, i) => (
+          <View key={c.pos} style={[s.copy, i === 0 ? s.keep : s.drop]}>
+            <Icon name={i === 0 ? 'check' : 'remove'} size={14} color={i === 0 ? colors.accent : colors.danger} />
+            <Text style={[s.copyText, { color: i === 0 ? colors.accent : colors.danger }]}>
+              #{c.pos + 1} {i === 0 ? 'stays' : 'removed'}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </Animated.View>
   );
 }
 
 function Result({ phase, onRetry }: { phase: Phase; onRetry: (pending: Insert[]) => void }) {
   if (phase.kind === 'review') return null;
   return (
-    <Animated.View entering={enterUp()} key={phase.kind}>
-      <Card style={{ gap: space.md }}>
-        {phase.kind === 'working' && (
-          <>
-            <Text style={text.h2}>Removing duplicates…</Text>
-            <ProgressBar value={phase.total ? phase.done / phase.total : 0} />
-            <Text style={text.body}>
-              {phase.done} of {phase.total} requests confirmed. Keep the app open.
-            </Text>
-          </>
-        )}
-        {phase.kind === 'done' && (
-          <>
-            <Text style={[text.h2, { color: colors.accent }]}>Removed {phase.removed} extra {phase.removed === 1 ? 'copy' : 'copies'}</Text>
-            <Text style={text.body}>
-              {phase.verified ? 'Re-reading the playlist shows exactly the expected tracks, in order.' : 'Spotify confirmed every request, but re-reading the playlist didn’t match. Check it in Spotify.'}
-            </Text>
-          </>
-        )}
-        {phase.kind === 'owed' && (
-          <>
-            <Text style={[text.h2, { color: colors.warn }]}>Some songs need re-adding</Text>
-            <Text style={text.body}>
-              {phase.pending.flatMap((p) => p.uris).length} song(s) were deleted and not yet put back: {phase.error}
-            </Text>
-            <Button icon="playlist-add" label="Re-add missing songs" onPress={() => onRetry(phase.pending)} />
-          </>
-        )}
-        {phase.kind === 'failed' && (
-          <>
-            <Text style={[text.h2, { color: colors.danger }]}>Not removed</Text>
-            <Text style={text.body} selectable>
-              {phase.error}
-            </Text>
-          </>
-        )}
-      </Card>
+    <Animated.View entering={enterFade} key={phase.kind}>
+      {phase.kind === 'working' && (
+        <StatusPanel tone="busy" title="Removing duplicates…">
+          <ProgressBar value={phase.total ? phase.done / phase.total : 0} />
+          <Text style={text.body}>
+            {phase.done} of {phase.total} requests confirmed by Spotify. Keep the app open.
+          </Text>
+        </StatusPanel>
+      )}
+      {phase.kind === 'done' && (
+        <StatusPanel tone={phase.verified ? 'success' : 'warning'} title={`Removed ${phase.removed} extra ${phase.removed === 1 ? 'copy' : 'copies'}`}>
+          <Text style={text.body}>
+            {phase.verified ? 'Re-reading the playlist shows exactly the expected tracks, in order.' : 'Spotify confirmed every request, but re-reading the playlist didn’t match. Check it in Spotify.'}
+          </Text>
+          <Button icon="arrow-back" label="Back to playlist" kind="secondary" onPress={() => router.back()} />
+        </StatusPanel>
+      )}
+      {phase.kind === 'owed' && (
+        <StatusPanel tone="warning" title="Some songs need re-adding">
+          <Text style={text.body} selectable>
+            {phase.pending.flatMap((p) => p.uris).length} song(s) were deleted and not yet put back: {phase.error}
+          </Text>
+          <Button icon="playlist-add" label="Re-add missing songs" onPress={() => onRetry(phase.pending)} />
+        </StatusPanel>
+      )}
+      {phase.kind === 'failed' && (
+        <StatusPanel tone="error" title="Not removed">
+          <Text style={text.body} selectable>
+            {phase.error}
+          </Text>
+          <Button icon="arrow-back" label="Back to playlist" kind="secondary" onPress={() => router.back()} />
+        </StatusPanel>
+      )}
     </Animated.View>
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <View style={{ flex: 1 }}>
-      <Text style={{ color: colors.text, fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value}</Text>
-      <Text style={text.small}>{label}</Text>
-    </View>
-  );
-}
+const s = StyleSheet.create({
+  hero: { gap: space.md, padding: space.lg, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: colors.bgRaised, borderColor: colors.border, borderWidth: 1, overflow: 'hidden' },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+  notice: { flexDirection: 'row', gap: space.sm, padding: space.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.warnSoft },
+  group: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md },
+  copy: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
+  keep: { backgroundColor: colors.accentSoft, borderColor: 'rgba(167,243,208,0.25)' },
+  drop: { backgroundColor: colors.dangerSoft, borderColor: 'rgba(252,165,165,0.22)' },
+  copyText: { fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    padding: space.lg,
+    backgroundColor: 'rgba(10,10,11,0.96)',
+    borderTopColor: colors.border,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+});

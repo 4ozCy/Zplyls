@@ -81,7 +81,7 @@ export default function PlaylistDetails() {
     router.push({ pathname: '/playlist/[id]/preview', params: { id } });
   };
 
-  if (error) return <Message title="Couldn't load this playlist" body={error} action={<Button label="Try again" kind="secondary" onPress={() => (setError(null), load())} />} />;
+  if (error) return <Message icon="cloud-off" title="Couldn't load this playlist" body={error} action={<Button label="Try again" kind="secondary" onPress={() => (setError(null), load())} />} />;
   if (!playlist || !entries)
     return (
       <View style={{ paddingVertical: space.lg, gap: space.md }}>
@@ -183,7 +183,7 @@ export default function PlaylistDetails() {
           <Text style={[text.label, { marginTop: space.sm }]}>{query ? `${visible.length} matching` : 'Tracks'}</Text>
         </View>
       }
-      ListEmptyComponent={<Message title={query ? 'No matching tracks' : 'This playlist is empty'} />}
+      ListEmptyComponent={<Message icon={query ? "search-off" : "playlist-remove"} title={query ? "No matching tracks" : "This playlist is empty"} />}
       contentContainerStyle={{ paddingBottom: space.xl }}
       style={s.list}
     />

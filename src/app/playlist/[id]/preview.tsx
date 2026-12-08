@@ -3,14 +3,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Message, Segmented, TrackRow, text } from '../../../components/ui.tsx';
+import { Button, Glow, Icon, Message, Segmented, Stat, TrackRow, text } from '../../../components/ui.tsx';
 import { planMoves } from '../../../core/plan.ts';
 import { groupByArtist, priorityGroupOf, restoreOrder, sortByAlbum, sortByArtistPriority } from '../../../core/sort.ts';
 import type { Entry } from '../../../core/types.ts';
 import { enterUp } from '../../../motion.ts';
 import { editBlockReason, setState, useSession, type Plan } from '../../../session.ts';
 import { grantedScopes } from '../../../spotify/auth.ts';
-import { colors, space } from '../../../theme.ts';
+import { colors, radius, space, type } from '../../../theme.ts';
 
 function targetFor(plan: Plan, entries: Entry[]): { target: Entry[] } | { error: string } {
   switch (plan.mode) {
@@ -38,8 +38,8 @@ export default function Preview() {
 
   const result = useMemo(() => (plan && playlist?.id === id ? targetFor(plan, entries) : null), [plan, playlist, entries, id]);
 
-  if (!plan || !playlist || playlist.id !== id || !result) return <Message title="Nothing to preview" body="Go back and choose a sort." />;
-  if ('error' in result) return <Message title="This order can't be restored" body={result.error} action={<Button label="Back" kind="secondary" onPress={() => router.back()} />} />;
+  if (!plan || !playlist || playlist.id !== id || !result) return <Message icon="visibility-off" title="Nothing to preview" body="Go back and choose a sort." />;
+  if ('error' in result) return <Message icon="history" title="This order can't be restored" body={result.error} action={<Button label="Back" kind="secondary" onPress={() => router.back()} />} />;
 
   const { target } = result;
   const moves = planMoves(entries, target);
@@ -71,14 +71,23 @@ export default function Preview() {
         contentContainerStyle={{ paddingBottom: 170 + insets.bottom }}
         ListHeaderComponent={
           <View style={{ padding: space.lg, gap: space.md }}>
-            <Text style={text.h2}>{plan.label}</Text>
-            <Animated.View entering={enterUp(40)}>
-            <Card style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md }}>
-              {matching !== null && <Stat label="Matching tracks" value={matching} />}
-              <Stat label="Tracks changing position" value={movedCount} />
-              <Stat label="Reorder requests" value={moves.length} />
-              <Stat label="Total items" value={entries.length} />
-            </Card>
+            <Animated.View entering={enterUp()} style={s.hero}>
+              <Glow at="top right" height={200} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                <Icon name="visibility" size={18} color={colors.accent} />
+                <Text style={[type.status, { color: colors.accent }]}>PREVIEW · NOTHING CHANGED YET</Text>
+              </View>
+              <Text style={type.title} numberOfLines={3}>
+                {plan.label}
+              </Text>
+              <View style={{ flexDirection: 'row', gap: space.lg }}>
+                <Stat label="tracks change position" value={movedCount} color={movedCount ? colors.accent : colors.text} />
+                <Stat label="reorder requests" value={moves.length} />
+              </View>
+              <View style={{ flexDirection: 'row', gap: space.lg }}>
+                {matching !== null ? <Stat label="matching tracks" value={matching} /> : null}
+                <Stat label="total items" value={entries.length} />
+              </View>
             </Animated.View>
             {unusual ? (
               <Text style={text.small}>
@@ -125,16 +134,8 @@ export default function Preview() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <View style={{ width: '50%' }}>
-      <Text style={{ color: colors.text, fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value}</Text>
-      <Text style={text.small}>{label}</Text>
-    </View>
-  );
-}
-
 const s = StyleSheet.create({
+  hero: { gap: space.md, padding: space.lg, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: colors.bgRaised, borderColor: colors.border, borderWidth: 1, overflow: 'hidden' },
   header: { backgroundColor: colors.bg, paddingHorizontal: space.lg, paddingVertical: space.sm },
   warn: { color: colors.warn, fontSize: 14, lineHeight: 20 },
   footer: {
