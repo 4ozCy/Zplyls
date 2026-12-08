@@ -1,15 +1,14 @@
 // Bottom-sheet confirmation for destructive actions. Same contract as Alert.alert's Cancel / Confirm pair:
 // exactly one of onCancel / onConfirm fires per opening. Android back and a downward drag both cancel.
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
-import { DUR, EASE_IN, EASE_OUT, SPRING } from '../motion.ts';
+import { DUR, EASE_IN, EASE_OUT, enterUp, SPRING } from '../motion.ts';
 import { colors, radius, space, type } from '../theme.ts';
 import { Button, Icon, type IconName } from './ui.tsx';
-import { flyIn, gradient, Halo } from './vfx.tsx';
 
 type Props = {
   visible: boolean;
@@ -76,40 +75,35 @@ export function ConfirmSheet({ visible, icon, title, points, confirmLabel, onCon
             style={[
               {
                 backgroundColor: colors.bgRaised,
-                borderTopLeftRadius: radius.lg + 8,
-                borderTopRightRadius: radius.lg + 8,
-                borderCurve: 'continuous',
-                borderColor: colors.border,
-                borderWidth: 1,
-                borderBottomWidth: 0,
+                borderTopLeftRadius: radius.lg,
+                borderTopRightRadius: radius.lg,
+                borderTopWidth: 3,
+                borderTopColor: colors.danger,
                 padding: space.xl,
                 paddingTop: space.md,
                 paddingBottom: space.xl + insets.bottom,
                 gap: space.lg,
-                boxShadow: '0 -12px 40px rgba(0,0,0,0.5), 0 -2px 30px rgba(252,165,165,0.18)',
-                ...gradient('radial-gradient(ellipse at top, rgba(252,165,165,0.16) 0%, rgba(252,165,165,0) 60%)'),
+                boxShadow: '0 -12px 40px rgba(0,0,0,0.5)',
               },
               sheetStyle,
             ]}
           >
-            {/* Lit top edge. */}
-            <View
-              pointerEvents="none"
-              style={{ position: 'absolute', top: 0, left: '15%', right: '15%', height: 1, ...gradient('linear-gradient(90deg, rgba(252,165,165,0) 0%, rgba(252,165,165,0.9) 50%, rgba(252,165,165,0) 100%)') }}
-            />
             <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.surfaceStrong }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-              <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.dangerSoft, borderWidth: 1, borderColor: 'rgba(252,165,165,0.45)', alignItems: 'center', justifyContent: 'center' }}>
-                <Halo rgb="252,165,165" radius={26} />
-                <Icon name={icon} size={26} color={colors.danger} />
+              <View style={{ width: 48, height: 48, borderRadius: 2, borderWidth: 1.5, borderColor: colors.danger, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name={icon} size={24} color={colors.danger} />
               </View>
               <Text style={[type.title, { flex: 1 }]} accessibilityRole="header">
                 {title}
               </Text>
             </View>
-            <View style={{ gap: space.md }}>
+            <View>
               {points.map((p, i) => (
-                <Animated.View key={p.text} entering={flyIn(120 + i * 70)} style={{ flexDirection: 'row', gap: space.md }}>
+                <Animated.View
+                  key={p.text}
+                  entering={enterUp(120 + i * 70)}
+                  style={{ flexDirection: 'row', gap: space.md, paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}
+                >
                   <Icon name={p.icon} size={18} color={colors.danger} />
                   <Text style={[type.body, { flex: 1 }]}>{p.text}</Text>
                 </Animated.View>

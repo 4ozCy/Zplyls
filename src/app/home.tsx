@@ -2,13 +2,13 @@ import { router, Stack } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Animated from 'react-native-reanimated';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { Artwork, Button, Chip, glass, Icon, Message, PressableScale, SearchField, SkeletonRows, Stat, text } from '../components/ui.tsx';
-import { BeamBorder, flyIn, LogoMark, SplitText } from '../components/vfx.tsx';
+import { Artwork, Button, Chip, Icon, Message, PressableScale, SearchField, SkeletonRows, Stat, text } from '../components/ui.tsx';
+import { Reveal } from '../components/vfx.tsx';
 import { request, setState, useSession } from '../session.ts';
 import { describeError } from '../spotify/http.ts';
 import { getEditablePlaylists, getMe, type PlaylistMeta } from '../spotify/playlists.ts';
 import { enterUp } from '../motion.ts';
-import { colors, radius, space, type } from '../theme.ts';
+import { colors, fonts, space, type } from '../theme.ts';
 
 export default function Home() {
   const me = useSession((s) => s.me);
@@ -48,10 +48,10 @@ export default function Home() {
     <View style={{ flex: 1 }}>
       <Stack.Screen
         options={{
-          title: '',
+          headerTitle: () => <Text style={s.wordmark}>Zplyls</Text>,
           headerRight: () => (
             <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12} onPress={() => router.push('/settings')} style={s.gear}>
-              <Icon name="settings" size={20} color={colors.text} />
+              <Icon name="settings" size={22} color={colors.text} />
             </Pressable>
           ),
         }}
@@ -59,33 +59,24 @@ export default function Home() {
       <FlatList
         data={visible}
         keyExtractor={(p) => p.id}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.textDim} colors={[colors.accent]} progressBackgroundColor={colors.bg} />}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.textDim} colors={[colors.accentText]} progressBackgroundColor={colors.accent} />}
         contentContainerStyle={{ paddingBottom: space.xl }}
         ListHeaderComponent={
-          <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.lg, gap: space.lg }}>
-            <View style={{ gap: space.sm }}>
-              <Animated.View entering={enterUp()} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-                <LogoMark size={26} />
-                <Text style={[type.status, { color: colors.text, letterSpacing: 3 }]}>ZPLYLS</Text>
-              </Animated.View>
-              <SplitText text="Your playlists" style={[type.display, { fontSize: 38, lineHeight: 44 }]} />
-              <Animated.Text entering={enterUp(420)} style={text.body}>
-                Pick one to sort it, restore a saved order or clear out duplicate songs.
-              </Animated.Text>
-            </View>
+          <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.md, gap: space.lg }}>
+            <Reveal style={type.display}>Your playlists</Reveal>
             {playlists ? (
-              <Animated.View entering={flyIn(200)}>
-                <BeamBorder>
-                  <View style={{ flexDirection: 'row', gap: space.lg, padding: space.lg }}>
-                    <Stat value={playlists.length} label={playlists.length === 1 ? 'editable playlist' : 'editable playlists'} color={colors.accent} />
-                    <Stat value={playlists.reduce((n, p) => n + p.total, 0)} label="items in them" />
-                  </View>
-                </BeamBorder>
+              <Animated.View entering={enterUp(150)} style={s.stats}>
+                <Stat value={playlists.length} label={playlists.length === 1 ? 'editable playlist' : 'editable playlists'} />
+                <View style={s.vrule} />
+                <Stat value={playlists.reduce((n, p) => n + p.total, 0)} label="items in them" />
               </Animated.View>
             ) : null}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
-              {me ? <Chip icon="check-circle" color={colors.accent} label={`Connected · ${me.display_name ?? me.id}`} /> : null}
-            </View>
+            {me ? (
+              <View style={{ flexDirection: 'row' }}>
+                <Chip icon="check" color={colors.success} label={`Connected · ${me.display_name ?? me.id}`} />
+              </View>
+            ) : null}
             <SearchField value={query} onChangeText={setQuery} placeholder="Search playlists" />
           </View>
         }
@@ -103,30 +94,31 @@ export default function Home() {
           )
         }
         renderItem={({ item, index }) => (
-          <Animated.View entering={flyIn(Math.min(index, 8) * 45)}>
+          <Animated.View entering={enterUp(Math.min(index, 8) * 45)}>
             <PressableScale
-              scale={0.97}
+              scale={0.98}
               accessibilityRole="button"
               accessibilityLabel={`${item.name}, ${item.total} tracks`}
               onPress={() => router.push({ pathname: '/playlist/[id]', params: { id: item.id } })}
               style={s.row}
             >
-              <Artwork uri={item.image} size={56} seed={item.name} icon="queue-music" />
-              <View style={{ flex: 1, marginLeft: space.md }}>
+              <Text style={s.num} allowFontScaling={false}>
+                {String(index + 1).padStart(2, '0')}
+              </Text>
+              <Artwork uri={item.image} size={56} seed={item.name} />
+              <View style={{ flex: 1 }}>
                 <Text style={s.name} numberOfLines={1}>
                   {item.name}
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   {item.collaborative ? <Icon name="group" size={14} color={colors.textFaint} /> : null}
-                  <Text style={text.small}>
+                  <Text style={text.small} numberOfLines={1}>
                     {item.total} {item.total === 1 ? 'track' : 'tracks'}
                     {item.collaborative ? ` · with ${item.ownerName}` : ''}
                   </Text>
                 </View>
               </View>
-              <View style={s.chevron}>
-                <Icon name="chevron-right" size={20} color={colors.accent} />
-              </View>
+              <Icon name="chevron-right" size={22} color={colors.textFaint} />
             </PressableScale>
           </Animated.View>
         )}
@@ -136,8 +128,11 @@ export default function Home() {
 }
 
 const s = StyleSheet.create({
-  row: { ...glass, flexDirection: 'row', alignItems: 'center', marginHorizontal: space.lg, marginBottom: space.sm, padding: space.sm, paddingRight: space.md, borderRadius: radius.lg, borderCurve: 'continuous', minHeight: 76 },
-  name: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 2 },
-  chevron: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(167,243,208,0.08)', borderWidth: 1, borderColor: 'rgba(167,243,208,0.2)' },
-  gear: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
+  wordmark: { color: colors.text, fontFamily: fonts.display, fontSize: 24, letterSpacing: 2, textTransform: 'uppercase' },
+  stats: { flexDirection: 'row', gap: space.lg, paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  vrule: { width: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm + 2, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  num: { width: 28, color: colors.textFaint, fontFamily: fonts.display, fontSize: 20 },
+  name: { color: colors.text, fontSize: 16, fontWeight: '600', marginBottom: 2 },
+  gear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: space.xs },
 });

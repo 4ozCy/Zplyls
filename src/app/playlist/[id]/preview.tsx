@@ -3,15 +3,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Glow, Icon, Message, Segmented, Stat, TrackRow, text, footer } from '../../../components/ui.tsx';
+import { Button, Message, Segmented, Stat, TrackRow, text, footer } from '../../../components/ui.tsx';
 import { planMoves } from '../../../core/plan.ts';
 import { groupByArtist, priorityGroupOf, restoreOrder, sortByAlbum, sortByArtistPriority } from '../../../core/sort.ts';
 import type { Entry } from '../../../core/types.ts';
-import { BeamBorder, flyIn } from '../../../components/vfx.tsx';
+import { SortStrip } from '../../../components/vfx.tsx';
 import { enterUp } from '../../../motion.ts';
 import { editBlockReason, setState, useSession, type Plan } from '../../../session.ts';
 import { grantedScopes } from '../../../spotify/auth.ts';
-import { colors, space, type } from '../../../theme.ts';
+import { colors, space, tint, type } from '../../../theme.ts';
 
 function targetFor(plan: Plan, entries: Entry[]): { target: Entry[] } | { error: string } {
   switch (plan.mode) {
@@ -61,6 +61,12 @@ export default function Preview() {
         : [{ title: plan.label, data: target }];
   const indexOf = new Map((view === 'before' ? entries : target).map((e, i) => [e.pos, i]));
 
+  // Strip: bars in loaded order, coloured by what the sort groups on; they slide to their target slots.
+  const targetSlot = new Map(target.map((e, i) => [e.pos, i]));
+  const stripColors = entries.map((e) => tint(plan.mode === 'album' ? (e.album?.name ?? e.name) : (e.artists[0]?.name ?? e.name)).ink);
+  const stripAt = entries.map((e, i) => (view === 'after' ? (targetSlot.get(e.pos) ?? i) : i));
+  const stripDim = plan.mode === 'artist' ? entries.map((e) => priorityGroupOf(e, keys) >= keys.length) : undefined;
+
   return (
     <View style={{ flex: 1 }}>
       <SectionList
@@ -72,28 +78,25 @@ export default function Preview() {
         contentContainerStyle={{ paddingBottom: 170 + insets.bottom }}
         ListHeaderComponent={
           <View style={{ padding: space.lg, gap: space.md }}>
-            <Animated.View entering={flyIn()}>
-            <BeamBorder>
-            <View style={s.hero}>
-              <Glow at="top right" height={200} />
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-                <Icon name="visibility" size={18} color={colors.accent} />
-                <Text style={[type.status, { color: colors.accent }]}>PREVIEW · NOTHING CHANGED YET</Text>
-              </View>
-              <Text style={type.title} numberOfLines={3}>
+            <View style={{ gap: space.md }}>
+              <Text style={[type.status, { color: colors.textDim }]}>PREVIEW · NOTHING CHANGED YET</Text>
+              <Text style={[type.display, { fontSize: 38, lineHeight: 40 }]} numberOfLines={3}>
                 {plan.label}
               </Text>
-              <View style={{ flexDirection: 'row', gap: space.lg }}>
-                <Stat label="tracks change position" value={movedCount} color={movedCount ? colors.accent : colors.text} />
+              <SortStrip colors={stripColors} at={stripAt} dim={stripDim} height={40} intro />
+              <Text style={text.small}>
+                {view === 'after' ? 'Proposed order' : 'Original order'}: one bar per track{plan.mode === 'album' ? ', coloured by album' : ', coloured by artist'}
+                {stripDim ? '. Bright bars are your picked artists.' : '.'}
+              </Text>
+              <View style={s.stats}>
+                <Stat label="tracks move" value={movedCount} />
                 <Stat label="reorder requests" value={moves.length} />
               </View>
-              <View style={{ flexDirection: 'row', gap: space.lg }}>
+              <View style={[s.stats, { borderTopWidth: 0, paddingTop: 0 }]}>
                 {matching !== null ? <Stat label="matching tracks" value={matching} /> : null}
                 <Stat label="total items" value={entries.length} />
               </View>
             </View>
-            </BeamBorder>
-            </Animated.View>
             {unusual ? (
               <Text style={text.small}>
                 {unusual} local, episode or unavailable item{unusual === 1 ? '' : 's'}. Reordering moves them in place without re-adding anything, so they stay in the playlist.
@@ -119,8 +122,8 @@ export default function Preview() {
         )}
         renderItem={({ item }) => {
           const i = indexOf.get(item.pos) ?? 0;
-          const row = <TrackRow entry={item} index={i} highlight={view === 'after' && item.pos !== i} />;
-          return i < 12 ? <Animated.View entering={flyIn(i * 35)}>{row}</Animated.View> : row;
+          const row = <TrackRow entry={item} index={i} highlight={view === 'after' && item.pos !== i} delta={view === 'after' ? item.pos - i : undefined} />;
+          return i < 12 ? <Animated.View entering={enterUp(150 + i * 30)}>{row}</Animated.View> : row;
         }}
       />
       <Animated.View entering={enterUp(80)} style={[footer, { paddingBottom: space.lg + insets.bottom }]}>
@@ -141,7 +144,7 @@ export default function Preview() {
 }
 
 const s = StyleSheet.create({
-  hero: { gap: space.md, padding: space.lg, overflow: 'hidden' },
-  header: { backgroundColor: 'rgba(10,10,11,0.86)', paddingHorizontal: space.lg, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(167,243,208,0.15)' },
+  stats: { flexDirection: 'row', gap: space.lg, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong },
+  header: { backgroundColor: colors.bg, paddingHorizontal: space.lg, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderStrong },
   warn: { color: colors.warn, fontSize: 14, lineHeight: 20 },
 });

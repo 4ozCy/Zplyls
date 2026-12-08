@@ -8,10 +8,9 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Icon, Message, PressableScale, SearchField, text, type IconName, footer } from '../../../components/ui.tsx';
 import { artistsIn } from '../../../core/sort.ts';
-import { CSS_EASE_OUT, EASE_OUT, enterFade, exitFade, reflow } from '../../../motion.ts';
-import { flyIn, gradient, Halo } from '../../../components/vfx.tsx';
+import { CSS_EASE_OUT, EASE_OUT, enterFade, enterUp, exitFade, reflow } from '../../../motion.ts';
 import { setState, useSession } from '../../../session.ts';
-import { colors, radius, space } from '../../../theme.ts';
+import { colors, fonts, radius, space } from '../../../theme.ts';
 
 type Artist = { key: string; name: string; count: number };
 
@@ -88,12 +87,9 @@ export default function ArtistSelection() {
                 </Animated.View>
               </Card>
             ) : (
-              <Animated.View entering={flyIn()} style={s.hint}>
-                <View style={s.hintIcon}>
-                  <Halo radius={20} />
-                  <Icon name="touch-app" size={22} color={colors.accent} />
-                </View>
-                <Text style={[text.body, { flex: 1 }]}>Tap artists to move their tracks to the top. Add several to set a priority order.</Text>
+              <Animated.View entering={enterUp()} style={s.hint}>
+                <Text style={s.hintTitle}>Who goes first?</Text>
+                <Text style={text.body}>Tap artists to move their tracks to the top. Add several to set a priority order.</Text>
               </Animated.View>
             )}
             <SearchField value={query} onChangeText={setQuery} placeholder="Search artists in this playlist" />
@@ -103,7 +99,7 @@ export default function ArtistSelection() {
         renderItem={({ item, index }) => {
           const rank = selected.findIndex((x) => x.key === item.key);
           return (
-            <Animated.View entering={index < 10 ? flyIn(index * 35) : undefined}>
+            <Animated.View entering={index < 10 ? enterUp(index * 30) : undefined}>
             <PressableScale
               scale={0.98}
               accessibilityRole="checkbox"
@@ -210,20 +206,20 @@ function IconButton({ icon, a11y, onPress, disabled }: { icon: IconName; a11y: s
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: space.lg, gap: space.md },
-  rowOn: { ...gradient('linear-gradient(90deg, rgba(167,243,208,0.14) 0%, rgba(167,243,208,0) 85%)') },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: space.lg, gap: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  rowOn: { backgroundColor: colors.accentSoft },
   name: { flex: 1, color: colors.text, fontSize: 16 },
-  check: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  checkOn: { backgroundColor: colors.accent, borderColor: colors.accent, boxShadow: '0 0 14px 2px rgba(167,243,208,0.55)', transform: [{ scale: 1.1 }] },
-  checkText: { color: colors.accentText, fontWeight: '700', fontSize: 13 },
+  check: { width: 28, height: 28, borderRadius: 2, borderWidth: 1.5, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
+  checkOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  checkText: { color: colors.accentText, fontFamily: fonts.display, fontSize: 18, lineHeight: 22 },
   prioRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: space.sm },
-  prioBadge: { width: 26, height: 26, borderRadius: 13, marginRight: space.md, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 12px rgba(167,243,208,0.5)' },
-  prioBadgeText: { color: colors.accentText, fontWeight: '700', fontSize: 13, fontVariant: ['tabular-nums'] },
-  hint: { flexDirection: 'row', gap: space.md, alignItems: 'center', padding: space.md, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: 'rgba(22,22,26,0.6)', borderWidth: 1, borderColor: 'rgba(167,243,208,0.22)', ...gradient('radial-gradient(circle at 0% 50%, rgba(167,243,208,0.18) 0%, rgba(167,243,208,0) 60%)') },
-  hintIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(167,243,208,0.08)' },
-  count: { minWidth: 28, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  countText: { color: colors.textDim, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  prioBadge: { width: 28, height: 28, borderRadius: 2, marginRight: space.md, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  prioBadgeText: { color: colors.accentText, fontFamily: fonts.display, fontSize: 18, lineHeight: 22 },
+  hint: { gap: space.xs, paddingVertical: space.sm },
+  hintTitle: { color: colors.text, fontFamily: fonts.displayBold, fontSize: 28, lineHeight: 32, textTransform: 'uppercase' },
+  count: { minWidth: 28, alignItems: 'flex-end' },
+  countText: { color: colors.textDim, fontFamily: fonts.displayBold, fontSize: 18, fontVariant: ['tabular-nums'] },
   prioName: { flex: 1, color: colors.text, fontSize: 15 },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
-  behind: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(252,165,165,0.12)', alignItems: 'flex-end', justifyContent: 'center', paddingRight: space.lg },
+  behind: { ...StyleSheet.absoluteFill, backgroundColor: colors.dangerSoft, alignItems: 'flex-end', justifyContent: 'center', paddingRight: space.lg },
 });

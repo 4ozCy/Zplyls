@@ -2,15 +2,16 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import { Artwork, Button, Chip, glass, Icon, Message, PressableScale, ProgressBar, SearchField, Segmented, SkeletonRows, TRACK_ROW_HEIGHT, TrackRow, text, type IconName } from '../../../components/ui.tsx';
-import { BeamBorder, flyIn, gradient, Halo, TiltCard } from '../../../components/vfx.tsx';
+import { Artwork, Button, Icon, Message, PressableScale, ProgressBar, SearchField, Segmented, SkeletonRows, Stat, TRACK_ROW_HEIGHT, TrackRow, text, type IconName } from '../../../components/ui.tsx';
+import { Reveal, SortStrip } from '../../../components/vfx.tsx';
 import { planDedupe } from '../../../core/dedupe.ts';
 import { artistsIn } from '../../../core/sort.ts';
+import { enterUp } from '../../../motion.ts';
 import { request, setState, useSession, type Plan } from '../../../session.ts';
 import { describeError } from '../../../spotify/http.ts';
 import { getEntries, getPlaylist } from '../../../spotify/playlists.ts';
 import { loadSnapshots, type Snapshot } from '../../../storage.ts';
-import { colors, radius, space, tint } from '../../../theme.ts';
+import { colors, fonts, space, tint, type } from '../../../theme.ts';
 
 export default function PlaylistDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -64,19 +65,18 @@ export default function PlaylistDetails() {
   const heroStyle = useAnimatedStyle(() => {
     const y = scrollY.get();
     return {
-      opacity: interpolate(y, [0, 150], [1, 0], Extrapolation.CLAMP),
-      transform: [{ translateY: y > 0 ? y * 0.35 : 0 }, { scale: interpolate(y, [-120, 0, 150], [1.06, 1, 0.96], Extrapolation.CLAMP) }],
+      opacity: interpolate(y, [0, 260], [1, 0], Extrapolation.CLAMP),
+      transform: [{ translateY: y > 0 ? y * 0.35 : 0 }],
     };
   });
   const titleStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(scrollY.get(), [100, 150], [0, 1], Extrapolation.CLAMP),
-    transform: [{ translateY: interpolate(scrollY.get(), [100, 150], [6, 0], Extrapolation.CLAMP) }],
+    opacity: interpolate(scrollY.get(), [200, 260], [0, 1], Extrapolation.CLAMP),
+    transform: [{ translateY: interpolate(scrollY.get(), [200, 260], [6, 0], Extrapolation.CLAMP) }],
   }));
 
   const extraCopies = useMemo(() => planDedupe(entries ?? []).extras.length, [entries]);
   const artistCount = useMemo(() => artistsIn(entries ?? []).length, [entries]);
-
-  const t = tint(playlist?.name ?? '');
+  const stripColors = useMemo(() => (entries ?? []).map((e) => tint(e.artists[0]?.name ?? e.name).ink), [entries]);
 
   const preview = (plan: Plan) => {
     setState({ plan });
@@ -88,7 +88,7 @@ export default function PlaylistDetails() {
     return (
       <View style={{ paddingVertical: space.lg, gap: space.md }}>
         <View style={{ paddingHorizontal: space.lg, gap: space.sm }}>
-          <Text style={text.small} accessibilityLiveRegion="polite">
+          <Text style={text.label} accessibilityLiveRegion="polite">
             {progress?.total ? `Loading tracks · ${progress.loaded} of ${progress.total}` : 'Loading playlist…'}
           </Text>
           <ProgressBar value={progress?.total ? progress.loaded / progress.total : 0} />
@@ -96,6 +96,9 @@ export default function PlaylistDetails() {
         <SkeletonRows count={9} art={40} />
       </View>
     );
+
+  const go = (path: '/playlist/[id]/artists' | '/playlist/[id]/duplicates' | '/playlist/[id]/remove') => router.push({ pathname: path, params: { id } });
+  const empty = !entries.length;
 
   return (
     <Animated.FlatList
@@ -110,7 +113,7 @@ export default function PlaylistDetails() {
       removeClippedSubviews
       renderItem={({ item, index }) =>
         index < 12 ? (
-          <Animated.View entering={flyIn(index * 35)}>
+          <Animated.View entering={enterUp(200 + index * 30)}>
             <TrackRow entry={item} index={item.pos} />
           </Animated.View>
         ) : (
@@ -118,75 +121,73 @@ export default function PlaylistDetails() {
         )
       }
       ListHeaderComponent={
-        <View style={{ padding: space.lg, gap: space.md }}>
+        <View style={{ padding: space.lg, gap: space.lg }}>
           <Stack.Screen
             options={{
               headerTitle: () => (
-                <Animated.Text style={[{ color: colors.text, fontSize: 17, fontWeight: '600', maxWidth: 240 }, titleStyle]} numberOfLines={1}>
+                <Animated.Text style={[s.headerTitle, titleStyle]} numberOfLines={1}>
                   {playlist.name}
                 </Animated.Text>
               ),
             }}
           />
-          <Animated.View entering={flyIn()} style={heroStyle}>
-            <TiltCard>
-              <BeamBorder color={t.fg} radius={radius.lg + 2}>
-                <View style={[s.hero, { backgroundColor: t.soft }, gradient(`radial-gradient(circle at 18% 50%, ${t.glow} 0%, rgba(0,0,0,0) 62%)`)]}>
-                  <Artwork uri={playlist.image} size={96} seed={playlist.name} icon="queue-music" />
-                  <View style={{ flex: 1, gap: space.sm }}>
-                    <Text style={[text.h1, { textShadowColor: t.glow, textShadowRadius: 20, textShadowOffset: { width: 0, height: 0 } }]} numberOfLines={2} selectable>
-                      {playlist.name}
-                    </Text>
-                    <Text style={[text.small, { color: colors.textDim }]} numberOfLines={1}>
-                      by {playlist.ownerName}
-                      {playlist.collaborative ? ' · Collaborative' : ''}
-                    </Text>
-                    <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-                      <Chip icon="music-note" label={`${entries.length}`} />
-                      <Chip icon="person" label={`${artistCount}`} />
-                      {extraCopies ? <Chip icon="content-copy" color={colors.warn} label={`${extraCopies}`} /> : null}
-                    </View>
-                  </View>
-                </View>
-              </BeamBorder>
-            </TiltCard>
-          </Animated.View>
-          <Animated.View entering={flyIn(120)} style={{ gap: space.sm }}>
-            <Button icon="person-search" label="Sort by artist" onPress={() => router.push({ pathname: '/playlist/[id]/artists', params: { id } })} disabled={!entries.length} />
-            <View style={{ flexDirection: 'row', gap: space.sm }}>
-              <Tile icon="album" label="By album" disabled={!entries.length} onPress={() => preview({ mode: 'album', priorities: [], label: 'Sorted by album' })} />
-              <Tile icon="groups" label="Group artists" disabled={!entries.length} onPress={() => preview({ mode: 'groupArtist', priorities: [], label: 'Grouped by artist' })} />
+          <Animated.View style={[{ gap: space.lg }, heroStyle]}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.lg }}>
+              <Animated.View entering={enterUp()} style={s.sleeve}>
+                <Artwork uri={playlist.image} size={128} seed={playlist.name} />
+              </Animated.View>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={text.label}>{playlist.collaborative ? 'Collaborative playlist' : 'Playlist'}</Text>
+                <Text style={text.body} numberOfLines={2}>
+                  by {playlist.ownerName}
+                </Text>
+              </View>
             </View>
-            <View style={{ flexDirection: 'row', gap: space.sm }}>
-              <Tile
+            <Reveal style={[type.display, { fontSize: 44, lineHeight: 46 }]} numberOfLines={3} delay={80}>
+              {playlist.name}
+            </Reveal>
+            <View style={s.stats}>
+              <Stat value={entries.length} label={entries.length === 1 ? 'track' : 'tracks'} />
+              <Stat value={artistCount} label={artistCount === 1 ? 'artist' : 'artists'} />
+              <Stat value={extraCopies} label={extraCopies === 1 ? 'extra copy' : 'extra copies'} color={extraCopies ? colors.warn : colors.text} />
+            </View>
+            {!empty ? (
+              <View style={{ gap: space.sm }}>
+                <SortStrip colors={stripColors} height={30} />
+                <Text style={text.small}>Current order: one bar per track, coloured by artist.</Text>
+              </View>
+            ) : null}
+          </Animated.View>
+
+          <Animated.View entering={enterUp(120)} style={{ gap: space.md }}>
+            <Button icon="person-search" label="Sort by artist" onPress={() => go('/playlist/[id]/artists')} disabled={empty} />
+            <View>
+              <Action icon="album" title="By album" detail="Keep each album’s tracks together" disabled={empty} onPress={() => preview({ mode: 'album', priorities: [], label: 'Sorted by album' })} />
+              <Action icon="groups" title="Group artists" detail="Put each artist’s tracks side by side" disabled={empty} onPress={() => preview({ mode: 'groupArtist', priorities: [], label: 'Grouped by artist' })} />
+              <Action
                 icon="content-copy"
-                label={extraCopies ? `${extraCopies} duplicate${extraCopies === 1 ? '' : 's'}` : 'No duplicates'}
-                tone={extraCopies > 0 ? 'warn' : undefined}
-                disabled={!entries.length}
-                onPress={() => router.push({ pathname: '/playlist/[id]/duplicates', params: { id } })}
+                title="Duplicates"
+                detail={extraCopies ? `${extraCopies} extra ${extraCopies === 1 ? 'copy' : 'copies'} found` : 'None found'}
+                tone={extraCopies ? 'warn' : undefined}
+                disabled={empty}
+                onPress={() => go('/playlist/[id]/duplicates')}
               />
-              <Tile icon="person-remove" label="Remove by artist" tone="danger" disabled={!entries.length} onPress={() => router.push({ pathname: '/playlist/[id]/remove', params: { id } })} />
+              <Action icon="person-remove" title="Remove by artist" detail="Clear out every track by chosen artists" tone="danger" disabled={empty} onPress={() => go('/playlist/[id]/remove')} />
             </View>
           </Animated.View>
+
           {snapshots.length ? (
-            <View style={{ gap: space.sm }}>
-              <Text style={text.label}>Saved orders</Text>
+            <View>
+              <Text style={[text.label, { marginBottom: space.xs }]}>Saved orders</Text>
               {snapshots.map((snap) => (
-                <PressableScale
+                <Action
                   key={snap.savedAt}
-                  scale={0.98}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Restore order from ${new Date(snap.savedAt).toLocaleString()}`}
+                  icon="history"
+                  title={snap.label}
+                  detail={`${new Date(snap.savedAt).toLocaleString()} · ${snap.uris.length} items`}
+                  a11y={`Restore order from ${new Date(snap.savedAt).toLocaleString()}`}
                   onPress={() => preview({ mode: 'restore', priorities: [], savedUris: snap.uris, label: 'Restored saved order' })}
-                  style={s.snap}
-                >
-                  <Icon name="history" size={20} color={colors.textDim} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: colors.text, fontSize: 15, fontWeight: '500' }}>{new Date(snap.savedAt).toLocaleString()}</Text>
-                    <Text style={text.small}>{snap.uris.length} items · tap to preview restore</Text>
-                  </View>
-                  <Icon name="chevron-right" size={20} color={colors.textFaint} />
-                </PressableScale>
+                />
               ))}
             </View>
           ) : null}
@@ -199,47 +200,47 @@ export default function PlaylistDetails() {
               { value: 'artist', label: 'Artist only' },
             ]}
           />
-          <Text style={[text.label, { marginTop: space.sm }]}>{query ? `${visible.length} matching` : 'Tracks'}</Text>
+          <Text style={text.label}>{query ? `${visible.length} matching` : 'Tracks'}</Text>
         </View>
       }
-      ListEmptyComponent={<Message icon={query ? "search-off" : "playlist-remove"} title={query ? "No matching tracks" : "This playlist is empty"} />}
+      ListEmptyComponent={<Message icon={query ? 'search-off' : 'playlist-remove'} title={query ? 'No matching tracks' : 'This playlist is empty'} />}
       contentContainerStyle={{ paddingBottom: space.xl }}
-      style={s.list}
+      style={{ flex: 1 }}
     />
   );
 }
 
-function Tile({ icon, label, onPress, disabled, tone }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; tone?: 'warn' | 'danger' }) {
-  const rgb = tone === 'warn' ? '253,230,138' : tone === 'danger' ? '252,165,165' : '167,243,208';
-  const color = tone === 'warn' ? colors.warn : tone === 'danger' ? colors.danger : colors.accent;
+/** One menu line: icon, title in the display face, a line of detail. Tone colours the title only. */
+function Action({ icon, title, detail, onPress, disabled, tone, a11y }: { icon: IconName; title: string; detail: string; onPress: () => void; disabled?: boolean; tone?: 'warn' | 'danger'; a11y?: string }) {
+  const color = tone === 'warn' ? colors.warn : tone === 'danger' ? colors.danger : colors.text;
   return (
-    <View style={{ flex: 1 }}>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ disabled: !!disabled }}
-        disabled={disabled}
-        onPress={onPress}
-        style={[s.tile, gradient(`radial-gradient(circle at 0% 0%, rgba(${rgb},0.22) 0%, rgba(${rgb},0) 70%)`)]}
-      >
-        <View style={[s.tileIcon, { backgroundColor: `rgba(${rgb},0.1)`, borderColor: `rgba(${rgb},0.32)` }]}>
-          {/* Duplicates waiting: the icon breathes to draw the eye. */}
-          {tone === 'warn' && !disabled ? <Halo rgb={rgb} radius={18} /> : null}
-          <Icon name={icon} size={20} color={color} />
-        </View>
-        <Text style={s.tileText} numberOfLines={2}>
-          {label}
+    <PressableScale
+      scale={0.98}
+      accessibilityRole="button"
+      accessibilityLabel={a11y ?? `${title}. ${detail}`}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={s.action}
+    >
+      <Icon name={icon} size={22} color={tone ? color : colors.textDim} />
+      <View style={{ flex: 1 }}>
+        <Text style={[s.actionTitle, { color }]} numberOfLines={1}>
+          {title}
         </Text>
-      </PressableScale>
-    </View>
+        <Text style={text.small} numberOfLines={1}>
+          {detail}
+        </Text>
+      </View>
+      <Icon name="chevron-right" size={22} color={colors.textFaint} />
+    </PressableScale>
   );
 }
 
 const s = StyleSheet.create({
-  list: { flex: 1 },
-  hero: { flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.lg, borderRadius: radius.lg, borderCurve: 'continuous' },
-  tile: { ...glass, minHeight: 100, padding: space.md, gap: space.sm, justifyContent: 'space-between', borderRadius: radius.lg, borderCurve: 'continuous' },
-  tileIcon: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  tileText: { color: colors.text, fontSize: 13, fontWeight: '600' },
-  snap: { ...glass, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.md, borderCurve: 'continuous' },
+  headerTitle: { color: colors.text, fontFamily: fonts.displayBold, fontSize: 22, textTransform: 'uppercase', maxWidth: 240 },
+  sleeve: { borderRadius: 4, boxShadow: '0 14px 34px rgba(0,0,0,0.55)' },
+  stats: { flexDirection: 'row', gap: space.md, paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong },
+  action: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 64, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  actionTitle: { fontFamily: fonts.displayBold, fontSize: 21, lineHeight: 25, textTransform: 'uppercase' },
 });

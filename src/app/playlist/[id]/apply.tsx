@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Button, ProgressBar, StatusPanel, text } from '../../../components/ui.tsx';
-import { StageOrb } from '../../../components/vfx.tsx';
+import { Stage } from '../../../components/vfx.tsx';
 import { runMoves } from '../../../core/apply.ts';
 import { planMoves } from '../../../core/plan.ts';
 import type { Entry } from '../../../core/types.ts';
 import { enterFade } from '../../../motion.ts';
-import { getState, request, setState } from '../../../session.ts';
+import { getState, request, setState, useSession } from '../../../session.ts';
 import { describeError } from '../../../spotify/http.ts';
 import { getEntries, getSnapshotId, reorder } from '../../../spotify/playlists.ts';
 import { saveSnapshot } from '../../../storage.ts';
@@ -33,6 +33,7 @@ export default function Apply() {
   const [undoing, setUndoing] = useState(false);
   // What Spotify has confirmed, used for undo.
   const confirmed = useRef<{ order: Entry[]; snapshotId: string } | null>(null);
+  const cover = useSession((s) => s.playlist);
   const original = useRef<Entry[]>([]);
   const started = useRef(false);
 
@@ -126,8 +127,14 @@ export default function Apply() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, flexGrow: 1, justifyContent: 'center' }}>
-      {/* Keyed by tone: the rings keep spinning across busy steps, outcomes land fresh. */}
-      <StageOrb key={orb} tone={orb} value={phase.kind === 'applying' && phase.total ? phase.done / phase.total : undefined} />
+      {/* The arm sits at the start while checking, tracks confirmed requests, rests at the label while verifying. */}
+      <Stage
+        tone={orb}
+        progress={phase.kind === 'applying' ? (phase.total ? phase.done / phase.total : 0) : phase.kind === 'verifying' ? 1 : 0}
+        uri={cover?.image}
+        seed={cover?.name ?? ''}
+        word={undoing ? 'Restored' : 'Sorted'}
+      />
       <Animated.View key={phase.kind} entering={enterFade}>
         {phase.kind === 'checking' && (
           <StatusPanel tone="busy" title="Checking the playlist hasn’t changed…">

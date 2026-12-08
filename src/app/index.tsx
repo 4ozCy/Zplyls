@@ -1,14 +1,16 @@
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Icon, text } from '../components/ui.tsx';
-import { BeamBorder, flyIn, LogoMark, Orbit, SplitText } from '../components/vfx.tsx';
+import { Button, text } from '../components/ui.tsx';
+import { Record, Reveal, Spinner } from '../components/vfx.tsx';
+import { CSS_EASE_OUT, enterUp } from '../motion.ts';
 import { setState, useSession } from '../session.ts';
 import { clientId, signIn } from '../spotify/auth.ts';
-import { enterFade, enterUp } from '../motion.ts';
-import { colors, space } from '../theme.ts';
+import { colors, fonts, space, type } from '../theme.ts';
+
+const FEATURES = ['Put your favourite artists first', 'Preview every change before it happens', 'Undo anytime, a backup is saved first'];
 
 export default function Welcome() {
   const auth = useSession((s) => s.auth);
@@ -28,89 +30,92 @@ export default function Welcome() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: space.xl, paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.lg }}>
-      <View style={s.hero}>
-        <Animated.View entering={enterFade}>
-          <LogoRings />
-        </Animated.View>
-        <SplitText text="Zplyls" style={s.logo} />
-        <Animated.Text entering={enterUp(380)} style={[text.body, { textAlign: 'center', marginTop: space.sm }]}>
+    <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: space.xl, paddingTop: insets.top + space.xl, paddingBottom: insets.bottom + space.lg, gap: space.xl }}>
+      <Text style={text.label}>Playlist organizer for Spotify</Text>
+      <Sleeve />
+      <View style={{ gap: space.md }}>
+        <Reveal style={type.display} delay={250}>
+          Put your playlists in order.
+        </Reveal>
+        <Animated.Text entering={enterUp(550)} style={text.body}>
           Reorder your Spotify playlists by artist without dragging hundreds of tracks. Pick artists, preview the new order, then apply it.
         </Animated.Text>
-        <View style={{ marginTop: space.xl, gap: space.md, alignSelf: 'stretch' }}>
-          {(
-            [
-              ['person-search', 'Put your favourite artists first'],
-              ['visibility', 'Preview every change before it happens'],
-              ['undo', 'Undo anytime, a backup is saved first'],
-            ] as const
-          ).map(([icon, line], i) => (
-            <Animated.View key={line} entering={flyIn(480 + i * 90)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-              <View style={s.bullet}>
-                <Icon name={icon} size={18} color={colors.accent} />
-              </View>
-              <Text style={[text.body, { flex: 1 }]}>{line}</Text>
-            </Animated.View>
-          ))}
-        </View>
       </View>
 
-      <Animated.View entering={flyIn(760)} style={{ marginTop: space.xl }}>
-        <BeamBorder>
-          <View style={{ padding: space.lg }}>
-            <Text style={text.label}>Status</Text>
-            <Text style={[text.body, { marginTop: space.xs }]} accessibilityLiveRegion="polite">
-              {auth === 'loading' ? 'Checking for a saved session…' : busy ? 'Waiting for Spotify…' : 'Not connected'}
-            </Text>
-            {error ? <Text style={[s.error, { marginTop: space.sm }]}>{error}</Text> : null}
-            {!clientId ? (
-              <Text style={[s.error, { marginTop: space.sm }]}>
-                This build has no Spotify Client ID. Set expo.extra.spotifyClientId in app.json and rebuild.
-              </Text>
-            ) : null}
-            <View style={{ marginTop: space.lg, alignItems: auth === 'loading' ? 'center' : 'stretch' }}>
-              {auth === 'loading' ? <Orbit size={36} /> : <Button icon="login" label="Connect Spotify" onPress={connect} busy={busy} disabled={!clientId} />}
-            </View>
-          </View>
-        </BeamBorder>
+      <View>
+        {FEATURES.map((line, i) => (
+          <Animated.View key={line} entering={enterUp(650 + i * 80)} style={s.feature}>
+            <Text style={s.featureNum}>{String(i + 1).padStart(2, '0')}</Text>
+            <Text style={[text.body, { flex: 1, color: colors.text }]}>{line}</Text>
+          </Animated.View>
+        ))}
+      </View>
+
+      <Animated.View entering={enterUp(900)} style={{ gap: space.sm }}>
+        <Text style={text.label}>Status</Text>
+        <Text style={text.body} accessibilityLiveRegion="polite">
+          {auth === 'loading' ? 'Checking for a saved session…' : busy ? 'Waiting for Spotify…' : 'Not connected'}
+        </Text>
+        {error ? <Text style={s.error}>{error}</Text> : null}
+        {!clientId ? <Text style={s.error}>This build has no Spotify Client ID. Set expo.extra.spotifyClientId in app.json and rebuild.</Text> : null}
+        <View style={{ marginTop: space.sm, alignItems: auth === 'loading' ? 'center' : 'stretch' }}>
+          {auth === 'loading' ? <Spinner size={32} /> : <Button icon="login" label="Connect Spotify" onPress={connect} busy={busy} disabled={!clientId} />}
+        </View>
       </Animated.View>
-      <Text style={[text.small, { marginTop: space.lg, textAlign: 'center' }]}>You sign in on Spotify’s own page. Zplyls never sees your password.</Text>
+      <Text style={[text.small, { textAlign: 'center' }]}>You sign in on Spotify’s own page. Zplyls never sees your password.</Text>
     </ScrollView>
   );
 }
 
-/** Logo with two counter-rotating orbit rings, each carrying a glowing satellite. Decorative. */
-function LogoRings() {
-  const ring = (d: number, dur: `${number}s`, reverse: boolean, dot: string) => (
-    <Animated.View
-      style={{
-        position: 'absolute',
-        width: d,
-        height: d,
-        borderRadius: d / 2,
-        borderWidth: 1,
-        borderColor: 'rgba(167,243,208,0.16)',
-        animationName: { from: { transform: [{ rotate: '0deg' }] }, to: { transform: [{ rotate: reverse ? '-360deg' : '360deg' }] } },
-        animationDuration: dur,
-        animationIterationCount: 'infinite',
-        animationTimingFunction: 'linear',
-      }}
-    >
-      <View style={{ position: 'absolute', top: -4, left: d / 2 - 4, width: 8, height: 8, borderRadius: 4, backgroundColor: dot, boxShadow: `0 0 14px 4px ${dot}` }} />
-    </Animated.View>
-  );
+/** A printed sleeve with the record sliding out of it, then turning. Decorative. */
+function Sleeve() {
+  const { width } = useWindowDimensions();
+  const box = Math.min(width - space.xl * 2, 340);
+  const sleeve = box * 0.72;
+  const disc = sleeve * 0.94;
+  // Starts hidden behind the sleeve, ends flush with the right edge.
+  const slide = box - disc - (sleeve - disc) / 2;
   return (
-    <View style={{ width: 184, height: 184, alignItems: 'center', justifyContent: 'center' }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      {ring(128, '8s', false, '#A7F3D0')}
-      {ring(178, '13s', true, '#67E8F9')}
-      <LogoMark size={76} />
+    <View style={{ width: box, height: sleeve, alignSelf: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Animated.View
+        style={{
+          position: 'absolute',
+          top: (sleeve - disc) / 2,
+          left: (sleeve - disc) / 2,
+          transform: [{ translateX: slide }],
+          animationName: { from: { transform: [{ translateX: 0 }] }, to: { transform: [{ translateX: slide }] } },
+          animationDuration: '1300ms',
+          animationDelay: '300ms',
+          animationFillMode: 'backwards',
+          animationTimingFunction: CSS_EASE_OUT,
+        }}
+      >
+        <Record size={disc} seed="Zplyls" spinning speed={3} />
+      </Animated.View>
+      <View style={[s.sleeve, { width: sleeve, height: sleeve }]}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Text style={s.sleeveSmall}>Side A</Text>
+          <Text style={s.sleeveSmall}>33⅓ rpm</Text>
+        </View>
+        <View style={{ gap: 3 }}>
+          <View style={[s.sleeveRule, { width: '62%' }]} />
+          <View style={[s.sleeveRule, { width: '38%' }]} />
+          <View style={[s.sleeveRule, { width: '50%' }]} />
+        </View>
+        <Text style={[s.sleeveWord, { fontSize: sleeve * 0.29, lineHeight: sleeve * 0.29 }]} numberOfLines={1} adjustsFontSizeToFit allowFontScaling={false}>
+          Zplyls
+        </Text>
+      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  hero: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  logo: { color: colors.text, fontSize: 56, lineHeight: 64, fontWeight: '800', letterSpacing: -2, marginTop: space.md },
-  bullet: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(167,243,208,0.08)', borderWidth: 1, borderColor: 'rgba(167,243,208,0.22)', boxShadow: '0 0 16px rgba(167,243,208,0.18)' },
+  feature: { flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  featureNum: { fontFamily: fonts.display, fontSize: 26, lineHeight: 30, color: colors.textFaint, width: 34 },
   error: { color: colors.danger, fontSize: 14, lineHeight: 20 },
+  sleeve: { backgroundColor: colors.text, borderRadius: 2, padding: 14, justifyContent: 'space-between', boxShadow: '8px 0 24px rgba(0,0,0,0.5)' },
+  sleeveSmall: { color: colors.accentText, fontSize: 10, fontWeight: '700', letterSpacing: 1.4, textTransform: 'uppercase' },
+  sleeveRule: { height: 6, backgroundColor: colors.accentText },
+  sleeveWord: { color: colors.accentText, fontFamily: fonts.display, textTransform: 'uppercase', marginBottom: -6 },
 });

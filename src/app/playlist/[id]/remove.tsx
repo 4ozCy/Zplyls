@@ -4,13 +4,13 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArtistAvatar, Button, Glow, Icon, Message, PressableScale, RollingNumber, SearchField, text, footer } from '../../../components/ui.tsx';
+import { ArtistAvatar, Button, Icon, Message, PressableScale, RollingNumber, SearchField, text, footer } from '../../../components/ui.tsx';
 import { planArtistRemoval } from '../../../core/remove.ts';
 import { artistsIn } from '../../../core/sort.ts';
-import { BeamBorder, flyIn, gradient } from '../../../components/vfx.tsx';
-import { CSS_EASE_OUT, enterFade, exitFade, reflow } from '../../../motion.ts';
+import { SortStrip } from '../../../components/vfx.tsx';
+import { CSS_EASE_OUT, enterFade, enterUp, exitFade, reflow } from '../../../motion.ts';
 import { useSession } from '../../../session.ts';
-import { colors, radius, space, type } from '../../../theme.ts';
+import { colors, space, type } from '../../../theme.ts';
 
 export default function RemoveByArtist() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -26,6 +26,11 @@ export default function RemoveByArtist() {
     return q ? all.filter((a) => a.name.toLowerCase().includes(q)) : all;
   }, [all, query]);
   const nameOf = useMemo(() => new Map(all.map((a) => [a.key, a.name])), [all]);
+  // Strip: the whole playlist, with the tracks about to go lit red.
+  const strip = useMemo(() => {
+    const gone = new Set(plan.remove.map((e) => e.pos));
+    return (entries ?? []).map((e) => (gone.has(e.pos) ? colors.danger : colors.surfaceStrong));
+  }, [entries, plan]);
 
   if (!entries) return <Message icon="queue-music" title="Playlist not loaded" body="Go back and open the playlist again." />;
 
@@ -45,21 +50,16 @@ export default function RemoveByArtist() {
         contentContainerStyle={{ paddingBottom: 130 + insets.bottom }}
         ListHeaderComponent={
           <View style={{ padding: space.lg, gap: space.lg }}>
-            <Animated.View entering={flyIn()}>
-            <BeamBorder color={colors.danger}>
-            <View style={s.hero}>
-              <Glow color="rgba(252,165,165,0.18)" at="top right" height={220} />
+            <View style={{ gap: space.md }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-                <Icon name="person-remove" size={18} color={colors.danger} />
+                <Icon name="person-remove" size={16} color={colors.danger} />
                 <Text style={[type.status, { color: colors.danger }]}>CLEAR OUT ARTISTS</Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
-                <RollingNumber
-                  value={n}
-                  style={[type.display, { fontSize: 48, lineHeight: 54, color: n ? colors.danger : colors.text, fontVariant: ['tabular-nums'] }, n ? { textShadowColor: 'rgba(252,165,165,0.6)', textShadowRadius: 22, textShadowOffset: { width: 0, height: 0 } } : null]}
-                />
-                <Text style={[type.body, { paddingBottom: 8 }]}>{n === 1 ? 'track' : 'tracks'} to remove</Text>
+                <RollingNumber value={n} style={[type.display, { fontSize: 64, lineHeight: 66, color: n ? colors.danger : colors.text, fontVariant: ['tabular-nums'] }]} />
+                <Text style={[type.body, { paddingBottom: 10 }]}>{n === 1 ? 'track' : 'tracks'} to remove</Text>
               </View>
+              {entries.length ? <SortStrip colors={strip} height={22} /> : null}
               {selected.length ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   {selected.map((k) => (
@@ -82,8 +82,6 @@ export default function RemoveByArtist() {
                 </Text>
               ) : null}
             </View>
-            </BeamBorder>
-            </Animated.View>
             <SearchField value={query} onChangeText={setQuery} placeholder="Search artists in this playlist" />
           </View>
         }
@@ -91,7 +89,7 @@ export default function RemoveByArtist() {
         renderItem={({ item, index }) => {
           const on = selected.includes(item.key);
           return (
-            <Animated.View entering={index < 10 ? flyIn(index * 35) : undefined}>
+            <Animated.View entering={index < 10 ? enterUp(index * 30) : undefined}>
               <PressableScale
                 scale={0.98}
                 accessibilityRole="checkbox"
@@ -102,7 +100,7 @@ export default function RemoveByArtist() {
               >
                 <ArtistAvatar name={item.name} />
                 <View style={{ flex: 1 }}>
-                  <Text style={[type.rowTitle, on && { color: colors.danger }]} numberOfLines={1}>
+                  <Text style={[type.rowTitle, on && s.struck]} numberOfLines={1}>
                     {item.name}
                   </Text>
                   <Text style={type.meta}>
@@ -138,11 +136,11 @@ export default function RemoveByArtist() {
 }
 
 const s = StyleSheet.create({
-  hero: { gap: space.md, padding: space.lg, overflow: 'hidden' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 220, paddingLeft: 10, paddingRight: 8, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.dangerSoft, borderColor: 'rgba(252,165,165,0.4)', borderWidth: 1, boxShadow: '0 0 14px rgba(252,165,165,0.22)' },
-  chipText: { color: colors.danger, fontSize: 13, fontWeight: '600', flexShrink: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 64, marginHorizontal: space.sm, paddingHorizontal: space.sm, borderRadius: radius.md, borderCurve: 'continuous' },
-  rowOn: { backgroundColor: colors.dangerSoft, ...gradient('linear-gradient(90deg, rgba(252,165,165,0.2) 0%, rgba(252,165,165,0.04) 100%)'), boxShadow: 'inset 0 0 0 1px rgba(252,165,165,0.25)' },
-  check: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  checkOn: { backgroundColor: colors.danger, borderColor: colors.danger, transform: [{ scale: 1.12 }], boxShadow: '0 0 14px 2px rgba(252,165,165,0.6)' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 220, paddingLeft: 8, paddingRight: 6, paddingVertical: 5, borderRadius: 2, borderColor: colors.danger, borderWidth: 1 },
+  chipText: { color: colors.danger, fontSize: 12, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', flexShrink: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 64, paddingHorizontal: space.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  rowOn: { backgroundColor: colors.dangerSoft },
+  struck: { color: colors.danger, textDecorationLine: 'line-through' },
+  check: { width: 28, height: 28, borderRadius: 2, borderWidth: 1.5, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
+  checkOn: { backgroundColor: colors.danger, borderColor: colors.danger },
 });

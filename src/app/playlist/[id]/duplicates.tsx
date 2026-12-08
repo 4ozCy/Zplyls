@@ -5,17 +5,17 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmSheet } from '../../../components/confirm-sheet.tsx';
-import { Artwork, Button, glass, Glow, Icon, Message, ProgressBar, Stat, StatusPanel, text, footer } from '../../../components/ui.tsx';
+import { Artwork, Button, Icon, Message, ProgressBar, Stat, StatusPanel, text, footer } from '../../../components/ui.tsx';
 import { planDedupe, runDedupe, runInserts, type Insert } from '../../../core/dedupe.ts';
 import type { Entry } from '../../../core/types.ts';
-import { BeamBorder, flyIn, StageOrb } from '../../../components/vfx.tsx';
-import { enterFade } from '../../../motion.ts';
+import { Stage } from '../../../components/vfx.tsx';
+import { enterFade, enterUp } from '../../../motion.ts';
 import { editBlockReason, getState, request, setState, useSession } from '../../../session.ts';
 import { grantedScopes } from '../../../spotify/auth.ts';
 import { describeError } from '../../../spotify/http.ts';
 import { getEntries, getSnapshotId, insertItems, removeItems } from '../../../spotify/playlists.ts';
 import { saveSnapshot } from '../../../storage.ts';
-import { colors, radius, space, type } from '../../../theme.ts';
+import { colors, fonts, radius, space, type } from '../../../theme.ts';
 
 type Phase =
   | { kind: 'review' }
@@ -117,22 +117,18 @@ export default function Duplicates() {
         contentContainerStyle={{ paddingBottom: 150 + insets.bottom }}
         ListHeaderComponent={
           <View style={{ padding: space.lg, gap: space.lg }}>
-            <Animated.View entering={flyIn()}>
-            <BeamBorder color={n ? colors.warn : colors.accent}>
-            <View style={s.hero}>
-              <Glow color={n ? 'rgba(253,230,138,0.16)' : 'rgba(167,243,208,0.16)'} at="top right" height={220} />
+            <View style={{ gap: space.md }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-                <Icon name={n ? 'content-copy' : 'check-circle'} size={18} color={n ? colors.warn : colors.accent} />
-                <Text style={[type.status, { color: n ? colors.warn : colors.accent }]}>{n ? 'DUPLICATES FOUND' : 'NO DUPLICATES'}</Text>
+                <Icon name={n ? 'content-copy' : 'check-circle'} size={16} color={n ? colors.warn : colors.success} />
+                <Text style={[type.status, { color: n ? colors.warn : colors.success }]}>{n ? 'DUPLICATES FOUND' : 'NO DUPLICATES'}</Text>
               </View>
-              <Text style={[type.display, { textShadowColor: n ? 'rgba(253,230,138,0.45)' : 'rgba(167,243,208,0.45)', textShadowRadius: 22, textShadowOffset: { width: 0, height: 0 } }]} numberOfLines={2}>
+              <Text style={type.display} numberOfLines={2}>
                 {n ? copiesLabel : 'All clear'}
               </Text>
-              <View style={{ flexDirection: 'row', gap: space.lg }}>
+              <View style={s.stats}>
                 <Stat value={groups.length} label={groups.length === 1 ? 'song repeated' : 'songs repeated'} />
                 <Stat value={entries.length} label="items checked" />
               </View>
-              <View style={s.rule} />
               <Text style={text.small}>Same Spotify track = duplicate. A single and its album version are different tracks, so they don’t count.</Text>
               {plan.skippedLocal ? (
                 <Text style={text.small}>
@@ -140,15 +136,13 @@ export default function Duplicates() {
                 </Text>
               ) : null}
             </View>
-            </BeamBorder>
-            </Animated.View>
             {blocked ? (
               <View style={s.notice}>
                 <Icon name="lock-outline" size={18} color={colors.warn} />
                 <Text style={{ color: colors.warn, fontSize: 14, lineHeight: 20, flex: 1 }}>{blocked}</Text>
               </View>
             ) : null}
-            <Result phase={phase} onRetry={retry} />
+            <Result phase={phase} onRetry={retry} cover={playlist} />
             {phase.kind === 'review' && groups.length ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
                 <Text style={text.label}>Review</Text>
@@ -192,7 +186,7 @@ export default function Duplicates() {
 function Group({ entry, copies, index }: { entry: Entry; copies: Entry[]; index: number }) {
   const artists = entry.artists.map((a) => a.name).join(', ') || 'Unknown artist';
   return (
-    <Animated.View entering={index < 8 ? flyIn(index * 45) : undefined} style={s.group} accessible accessibilityLabel={`${entry.name} by ${artists}, ${copies.length} copies. Keeps position ${copies[0]?.pos + 1}.`}>
+    <Animated.View entering={index < 8 ? enterUp(index * 40) : undefined} style={s.group} accessible accessibilityLabel={`${entry.name} by ${artists}, ${copies.length} copies. Keeps position ${copies[0]?.pos + 1}.`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
         <Artwork uri={entry.image} size={44} seed={entry.album?.name ?? entry.name} />
         <View style={{ flex: 1 }}>
@@ -208,11 +202,9 @@ function Group({ entry, copies, index }: { entry: Entry; copies: Entry[]; index:
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: 44 + space.md }}>
         {copies.map((c, i) => (
-          <View key={c.pos} style={[s.copy, i === 0 ? s.keep : s.drop]}>
-            <Icon name={i === 0 ? 'check' : 'remove'} size={14} color={i === 0 ? colors.accent : colors.danger} />
-            <Text style={[s.copyText, { color: i === 0 ? colors.accent : colors.danger }]}>
-              #{c.pos + 1} {i === 0 ? 'stays' : 'removed'}
-            </Text>
+          <View key={c.pos} style={[s.copy, { borderColor: i === 0 ? colors.borderStrong : colors.danger }]}>
+            <Text style={[s.copyNum, { color: i === 0 ? colors.text : colors.danger }, i > 0 && s.struck]}>#{c.pos + 1}</Text>
+            <Text style={[s.copyText, { color: i === 0 ? colors.textDim : colors.danger }]}>{i === 0 ? 'stays' : 'removed'}</Text>
           </View>
         ))}
       </View>
@@ -220,12 +212,13 @@ function Group({ entry, copies, index }: { entry: Entry; copies: Entry[]; index:
   );
 }
 
-function Result({ phase, onRetry }: { phase: Phase; onRetry: (pending: Insert[]) => void }) {
+function Result({ phase, onRetry, cover }: { phase: Phase; onRetry: (pending: Insert[]) => void; cover: { image: string | null; name: string } }) {
   if (phase.kind === 'review') return null;
   const orb = phase.kind === 'done' ? (phase.verified ? 'success' : 'warning') : phase.kind === 'owed' ? 'warning' : phase.kind === 'failed' ? 'error' : 'busy';
   return (
-    <Animated.View entering={enterFade} key={phase.kind}>
-      <StageOrb key={orb} tone={orb} value={phase.kind === 'working' && phase.total ? phase.done / phase.total : undefined} />
+    <View style={{ gap: space.xl }}>
+      <Stage tone={orb} progress={phase.kind === 'working' && phase.total ? phase.done / phase.total : 0} uri={cover.image} seed={cover.name} word="Cleaned" />
+      <Animated.View entering={enterFade} key={phase.kind}>
       {phase.kind === 'working' && (
         <StatusPanel tone="busy" title="Removing duplicates…">
           <ProgressBar value={phase.total ? phase.done / phase.total : 0} />
@@ -258,17 +251,18 @@ function Result({ phase, onRetry }: { phase: Phase; onRetry: (pending: Insert[])
           <Button icon="arrow-back" label="Back to playlist" kind="secondary" onPress={() => router.back()} />
         </StatusPanel>
       )}
-    </Animated.View>
+      </Animated.View>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  hero: { gap: space.md, padding: space.lg, overflow: 'hidden' },
+  stats: { flexDirection: 'row', gap: space.lg, paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  notice: { flexDirection: 'row', gap: space.sm, padding: space.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.warnSoft },
-  group: { ...glass, gap: space.sm, marginHorizontal: space.lg, marginBottom: space.sm, padding: space.md, borderRadius: radius.lg, borderCurve: 'continuous' },
-  copy: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
-  keep: { backgroundColor: colors.accentSoft, borderColor: 'rgba(167,243,208,0.4)', boxShadow: '0 0 12px rgba(167,243,208,0.25)' },
-  drop: { backgroundColor: colors.dangerSoft, borderColor: 'rgba(252,165,165,0.35)' },
-  copyText: { fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  notice: { flexDirection: 'row', gap: space.sm, padding: space.md, borderRadius: radius.sm, backgroundColor: colors.warnSoft },
+  group: { gap: space.sm, marginHorizontal: space.lg, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  copy: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 2, borderWidth: 1 },
+  copyNum: { fontFamily: fonts.displayBold, fontSize: 16, fontVariant: ['tabular-nums'] },
+  struck: { textDecorationLine: 'line-through' },
+  copyText: { fontSize: 11, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
 });

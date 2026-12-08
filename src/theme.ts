@@ -1,53 +1,61 @@
+/** Display face (condensed poster grotesque), loaded in the root layout. Never combine with fontWeight. */
+export const fonts = { display: 'BigShouldersDisplay-Black', displayBold: 'BigShouldersDisplay-Bold' } as const;
+
 export const colors = {
-  bg: '#0A0A0B',
-  /** Opaque card colour (surface on bg) for things that must hide what's behind them. */
-  bgRaised: '#161618',
-  surface: 'rgba(255,255,255,0.05)',
-  surfaceStrong: 'rgba(255,255,255,0.09)',
-  border: 'rgba(255,255,255,0.08)',
-  text: '#F4F4F5',
-  textDim: '#A1A1AA',
-  textFaint: '#71717A',
-  accent: '#A7F3D0',
-  accentText: '#062A1E',
-  /** Accent at low strength: selected rows, kept-copy pills, ambient light. */
-  accentSoft: 'rgba(167,243,208,0.10)',
-  success: '#A7F3D0',
-  danger: '#FCA5A5',
-  dangerText: '#3B0A0A',
-  dangerSoft: 'rgba(252,165,165,0.10)',
-  warn: '#FDE68A',
-  warnSoft: 'rgba(253,230,138,0.10)',
+  bg: '#0B0B0A',
+  /** Opaque panel colour for things that must hide what's behind them. */
+  bgRaised: '#161614',
+  surface: 'rgba(242,239,232,0.05)',
+  surfaceStrong: 'rgba(242,239,232,0.10)',
+  border: 'rgba(242,239,232,0.12)',
+  /** Outlines that must read as controls (secondary buttons, inputs). */
+  borderStrong: 'rgba(242,239,232,0.34)',
+  text: '#F2EFE8',
+  textDim: '#ABA69C',
+  textFaint: '#7A756C',
+  /** Ink on paper: primary actions and selection are paper white. Colour comes from the music (covers, artist tints). */
+  accent: '#F2EFE8',
+  accentText: '#0B0B0A',
+  accentSoft: 'rgba(242,239,232,0.10)',
+  success: '#7BD88F',
+  danger: '#FF5A4E',
+  dangerText: '#160404',
+  dangerSoft: 'rgba(255,90,78,0.12)',
+  warn: '#F6C453',
+  warnSoft: 'rgba(246,196,83,0.12)',
   /** Sheet/dialog scrim. */
-  scrim: 'rgba(0,0,0,0.6)',
+  scrim: 'rgba(0,0,0,0.7)',
 };
 
-/** Type roles. Sizes stay modest so Android font scaling doesn't clip them. */
+/** Type roles. Display roles use the poster face in capitals; reading text stays on the system face. */
 export const type = {
-  display: { color: colors.text, fontSize: 32, fontWeight: '800', letterSpacing: -1, lineHeight: 38 },
-  title: { color: colors.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3, lineHeight: 26 },
-  number: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  display: { color: colors.text, fontFamily: fonts.display, fontSize: 46, lineHeight: 48, textTransform: 'uppercase' },
+  title: { color: colors.text, fontFamily: fonts.displayBold, fontSize: 26, lineHeight: 30, textTransform: 'uppercase' },
+  number: { color: colors.text, fontFamily: fonts.display, fontSize: 42, lineHeight: 46, fontVariant: ['tabular-nums'] },
   rowTitle: { color: colors.text, fontSize: 15, fontWeight: '600' },
   body: { color: colors.textDim, fontSize: 15, lineHeight: 21 },
   meta: { color: colors.textFaint, fontSize: 13, lineHeight: 18 },
-  status: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6 },
+  status: { fontSize: 11, fontWeight: '700', letterSpacing: 1.6 },
 } as const;
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
-export const radius = { sm: 10, md: 14, lg: 20 };
+/** The page colour at an opacity, for fades into the background. */
+export const bgAlpha = (a: number) => `rgba(11,11,10,${a})`;
 
-/** Stable colour pair for a name: same playlist/album always gets the same tint. */
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
+export const radius = { sm: 4, md: 6, lg: 10 };
+
+/** Stable colours for a name: the same playlist, album or artist always gets the same hue. */
 export function tint(seed: string) {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
   const hue = h % 360;
   return {
-    bg: `hsl(${hue}, 38%, 22%)`,
-    fg: `hsl(${hue}, 75%, 78%)`,
-    soft: `hsla(${hue}, 38%, 22%, 0.4)`,
-    /** Gradient pair for artwork placeholders: lit corner to deep shadow (hue-shifted for depth). */
-    hi: `hsl(${hue}, 55%, 36%)`,
-    deep: `hsl(${(hue + 40) % 360}, 45%, 12%)`,
-    glow: `hsla(${hue}, 80%, 65%, 0.45)`,
+    /** Sleeve colour. */
+    bg: `hsl(${hue}, 42%, 30%)`,
+    /** Type on the sleeve. */
+    fg: `hsl(${hue}, 70%, 84%)`,
+    soft: `hsla(${hue}, 42%, 30%, 0.35)`,
+    /** Bright mark on black: artist bars, label dots. */
+    ink: `hsl(${hue}, 62%, 60%)`,
   };
 }
