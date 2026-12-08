@@ -7,7 +7,7 @@ import Animated from 'react-native-reanimated';
 import type { Entry } from '../core/types.ts';
 import { CSS_EASE_IN_OUT, CSS_EASE_OUT, enterFade, rollIn, rollOut } from '../motion.ts';
 import { bgAlpha, colors, fonts, radius, space, tint, type as typeRole } from '../theme.ts';
-import { gradient, shake, Spinner } from './vfx.tsx';
+import { gradient, Odometer, shake, Spinner } from './vfx.tsx';
 
 export type IconName = keyof typeof MaterialIcons.glyphMap;
 export function Icon({ name, size = 20, color = colors.text }: { name: IconName; size?: number; color?: string }) {
@@ -23,7 +23,13 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
  * Pressable whose content scales down on press-in. Touched often, so it stays near-imperceptible:
  * 120ms ease-out to 97%, released the same way (interruptible CSS transition, no layout work).
  */
-export function PressableScale({ style, children, scale = 0.97, ...props }: Omit<PressableProps, 'style' | 'children'> & { style?: StyleProp<ViewStyle>; children: ReactNode; scale?: number }) {
+/** Children can be a function of the pressed state, for press feedback beyond the scale. */
+export function PressableScale({
+  style,
+  children,
+  scale = 0.97,
+  ...props
+}: Omit<PressableProps, 'style' | 'children'> & { style?: StyleProp<ViewStyle>; children: ReactNode | ((pressed: boolean) => ReactNode); scale?: number }) {
   const [pressed, setPressed] = useState(false);
   return (
     <Pressable
@@ -40,7 +46,7 @@ export function PressableScale({ style, children, scale = 0.97, ...props }: Omit
           pressed && { transform: [{ scale }], opacity: 0.85 },
         ]}
       >
-        {children}
+        {typeof children === 'function' ? children(pressed) : children}
       </Animated.View>
     </Pressable>
   );
@@ -313,9 +319,13 @@ export function RollingNumber({ value, style }: { value: number; style?: StylePr
 export function Stat({ value, label, color = colors.text }: { value: number | string; label: string; color?: string }) {
   return (
     <View style={{ flex: 1, gap: 2 }}>
-      <Text style={[typeRole.number, { color }]} selectable>
-        {typeof value === 'number' ? value.toLocaleString() : value}
-      </Text>
+      {typeof value === 'number' ? (
+        <Odometer value={value.toLocaleString()} style={[typeRole.number, { color }]} />
+      ) : (
+        <Text style={[typeRole.number, { color }]} selectable>
+          {value}
+        </Text>
+      )}
       <Text style={s.statLabel}>{label}</Text>
     </View>
   );

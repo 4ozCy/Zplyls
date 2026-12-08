@@ -1,12 +1,12 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { Artwork, Button, Icon, Message, PressableScale, ProgressBar, SearchField, Segmented, SkeletonRows, Stat, TRACK_ROW_HEIGHT, TrackRow, text, type IconName } from '../../../components/ui.tsx';
-import { Reveal, SortStrip } from '../../../components/vfx.tsx';
+import { Record, Reveal, SortStrip } from '../../../components/vfx.tsx';
 import { planDedupe } from '../../../core/dedupe.ts';
 import { artistsIn } from '../../../core/sort.ts';
-import { enterUp } from '../../../motion.ts';
+import { CSS_EASE_OUT, enterUp } from '../../../motion.ts';
 import { request, setState, useSession, type Plan } from '../../../session.ts';
 import { describeError } from '../../../spotify/http.ts';
 import { getEntries, getPlaylist } from '../../../spotify/playlists.ts';
@@ -69,6 +69,7 @@ export default function PlaylistDetails() {
       transform: [{ translateY: y > 0 ? y * 0.35 : 0 }],
     };
   });
+  const turn = useDerivedValue(() => scrollY.get() * 0.8);
   const titleStyle = useAnimatedStyle(() => ({
     opacity: interpolate(scrollY.get(), [200, 260], [0, 1], Extrapolation.CLAMP),
     transform: [{ translateY: interpolate(scrollY.get(), [200, 260], [6, 0], Extrapolation.CLAMP) }],
@@ -133,9 +134,27 @@ export default function PlaylistDetails() {
           />
           <Animated.View style={[{ gap: space.lg }, heroStyle]}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.lg }}>
-              <Animated.View entering={enterUp()} style={s.sleeve}>
-                <Artwork uri={playlist.image} size={128} seed={playlist.name} />
-              </Animated.View>
+              {/* The record slides out of the sleeve, then turns; scrolling scratches it. */}
+              <View style={{ width: 128 + RECORD_OUT, height: 128 }}>
+                <Animated.View
+                  style={{
+                    position: 'absolute',
+                    top: 6,
+                    left: 6,
+                    transform: [{ translateX: RECORD_OUT }],
+                    animationName: { from: { transform: [{ translateX: 0 }] }, to: { transform: [{ translateX: RECORD_OUT }] } },
+                    animationDuration: '1100ms',
+                    animationDelay: '350ms',
+                    animationFillMode: 'backwards',
+                    animationTimingFunction: CSS_EASE_OUT,
+                  }}
+                >
+                  <Record size={116} uri={playlist.image} seed={playlist.name} spinning turn={turn} />
+                </Animated.View>
+                <Animated.View entering={enterUp()} style={s.sleeve}>
+                  <Artwork uri={playlist.image} size={128} seed={playlist.name} />
+                </Animated.View>
+              </View>
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={text.label}>{playlist.collaborative ? 'Collaborative playlist' : 'Playlist'}</Text>
                 <Text style={text.body} numberOfLines={2}>
@@ -143,7 +162,7 @@ export default function PlaylistDetails() {
                 </Text>
               </View>
             </View>
-            <Reveal style={[type.display, { fontSize: 44, lineHeight: 46 }]} numberOfLines={3} delay={80}>
+            <Reveal style={[type.display, playlist.name.length > 40 ? { fontSize: 32, lineHeight: 34 } : { fontSize: 44, lineHeight: 46 }]} delay={80}>
               {playlist.name}
             </Reveal>
             <View style={s.stats}>
@@ -162,9 +181,10 @@ export default function PlaylistDetails() {
           <Animated.View entering={enterUp(120)} style={{ gap: space.md }}>
             <Button icon="person-search" label="Sort by artist" onPress={() => go('/playlist/[id]/artists')} disabled={empty} />
             <View>
-              <Action icon="album" title="By album" detail="Keep each album’s tracks together" disabled={empty} onPress={() => preview({ mode: 'album', priorities: [], label: 'Sorted by album' })} />
-              <Action icon="groups" title="Group artists" detail="Put each artist’s tracks side by side" disabled={empty} onPress={() => preview({ mode: 'groupArtist', priorities: [], label: 'Grouped by artist' })} />
+              <Action delay={200} icon="album" title="By album" detail="Keep each album’s tracks together" disabled={empty} onPress={() => preview({ mode: 'album', priorities: [], label: 'Sorted by album' })} />
+              <Action delay={260} icon="groups" title="Group artists" detail="Put each artist’s tracks side by side" disabled={empty} onPress={() => preview({ mode: 'groupArtist', priorities: [], label: 'Grouped by artist' })} />
               <Action
+                delay={320}
                 icon="content-copy"
                 title="Duplicates"
                 detail={extraCopies ? `${extraCopies} extra ${extraCopies === 1 ? 'copy' : 'copies'} found` : 'None found'}
@@ -172,7 +192,7 @@ export default function PlaylistDetails() {
                 disabled={empty}
                 onPress={() => go('/playlist/[id]/duplicates')}
               />
-              <Action icon="person-remove" title="Remove by artist" detail="Clear out every track by chosen artists" tone="danger" disabled={empty} onPress={() => go('/playlist/[id]/remove')} />
+              <Action delay={380} icon="person-remove" title="Remove by artist" detail="Clear out every track by chosen artists" tone="danger" disabled={empty} onPress={() => go('/playlist/[id]/remove')} />
             </View>
           </Animated.View>
 
@@ -210,32 +230,55 @@ export default function PlaylistDetails() {
   );
 }
 
-/** One menu line: icon, title in the display face, a line of detail. Tone colours the title only. */
-function Action({ icon, title, detail, onPress, disabled, tone, a11y }: { icon: IconName; title: string; detail: string; onPress: () => void; disabled?: boolean; tone?: 'warn' | 'danger'; a11y?: string }) {
+/** One menu line: icon, title in the display face, a line of detail. Tone colours the title only. Rows stagger in by `delay`. */
+function Action({
+  icon,
+  title,
+  detail,
+  onPress,
+  disabled,
+  tone,
+  a11y,
+  delay = 0,
+}: {
+  icon: IconName;
+  title: string;
+  detail: string;
+  onPress: () => void;
+  disabled?: boolean;
+  tone?: 'warn' | 'danger';
+  a11y?: string;
+  delay?: number;
+}) {
   const color = tone === 'warn' ? colors.warn : tone === 'danger' ? colors.danger : colors.text;
   return (
-    <PressableScale
-      scale={0.98}
-      accessibilityRole="button"
-      accessibilityLabel={a11y ?? `${title}. ${detail}`}
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={s.action}
-    >
-      <Icon name={icon} size={22} color={tone ? color : colors.textDim} />
-      <View style={{ flex: 1 }}>
-        <Text style={[s.actionTitle, { color }]} numberOfLines={1}>
-          {title}
-        </Text>
-        <Text style={text.small} numberOfLines={1}>
-          {detail}
-        </Text>
-      </View>
-      <Icon name="chevron-right" size={22} color={colors.textFaint} />
-    </PressableScale>
+    <Animated.View entering={enterUp(delay)}>
+      <PressableScale
+        scale={0.98}
+        accessibilityRole="button"
+        accessibilityLabel={a11y ?? `${title}. ${detail}`}
+        accessibilityState={{ disabled: !!disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        style={s.action}
+      >
+        <Icon name={icon} size={22} color={tone ? color : colors.textDim} />
+        <View style={{ flex: 1 }}>
+          <Text style={[s.actionTitle, { color }]} numberOfLines={1}>
+            {title}
+          </Text>
+          <Text style={text.small} numberOfLines={1}>
+            {detail}
+          </Text>
+        </View>
+        <Icon name="chevron-right" size={22} color={colors.textFaint} />
+      </PressableScale>
+    </Animated.View>
   );
 }
+
+/** How far the record slides out of the hero sleeve. */
+const RECORD_OUT = 52;
 
 const s = StyleSheet.create({
   headerTitle: { color: colors.text, fontFamily: fonts.displayBold, fontSize: 22, textTransform: 'uppercase', maxWidth: 240 },

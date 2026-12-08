@@ -85,14 +85,24 @@ function Sleeve() {
           transform: [{ translateX: slide }],
           animationName: { from: { transform: [{ translateX: 0 }] }, to: { transform: [{ translateX: slide }] } },
           animationDuration: '1300ms',
-          animationDelay: '300ms',
+          animationDelay: '550ms',
           animationFillMode: 'backwards',
           animationTimingFunction: CSS_EASE_OUT,
         }}
       >
         <Record size={disc} seed="Zplyls" spinning speed={3} />
       </Animated.View>
-      <View style={[s.sleeve, { width: sleeve, height: sleeve }]}>
+      <Animated.View
+        style={[
+          s.sleeve,
+          { width: sleeve, height: sleeve },
+          {
+            animationName: { from: { opacity: 0, transform: [{ translateY: -40 }, { rotate: '-6deg' }, { scale: 1.08 }] }, to: { opacity: 1, transform: [{ translateY: 0 }, { rotate: '0deg' }, { scale: 1 }] } },
+            animationDuration: '650ms',
+            animationTimingFunction: CSS_EASE_OUT,
+          },
+        ]}
+      >
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <Text style={s.sleeveSmall}>Side A</Text>
           <Text style={s.sleeveSmall}>33⅓ rpm</Text>
@@ -105,7 +115,7 @@ function Sleeve() {
         <Text style={[s.sleeveWord, { fontSize: sleeve * 0.29, lineHeight: sleeve * 0.29 }]} numberOfLines={1} adjustsFontSizeToFit allowFontScaling={false}>
           Zplyls
         </Text>
-      </View>
+      </Animated.View>
     </View>
   );
 }
