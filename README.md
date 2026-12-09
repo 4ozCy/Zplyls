@@ -1,101 +1,133 @@
 # Zplyls
 
-Android app (Expo + React Native) that reorders your own Spotify playlists by artist priority. Pick one or more artists, preview the new order, then apply it. You can also sort by album or group by artist, and undo or restore a saved order.
+An Android app that puts your Spotify playlists in order. Pick the artists you want first, preview the new order, and apply it. Zplyls saves the old order on your phone before every change, so you can undo.
 
-## Spotify dashboard settings
+> **Vibe coded.** An AI coding assistant (Claude Code) wrote this app, directed by the project's owner. Automated tests cover the sorting, reorder planning, pagination and error handling, but nobody has audited the app as a whole. Read the code before you trust it with a playlist you care about.
 
-Open https://developer.spotify.com/dashboard, create or open the **Zplyls** app, then set:
+## Website
+
+**https://4ozcy.github.io/zplyls-site/**
+
+The site shows what the app does, lets you try a sort on an example playlist, and links the latest APK.
+
+**Don't trust the app? Check the source.** Everything Zplyls does is in this repository. The parts that touch your account sit in [`src/spotify/`](src/spotify) (sign-in and every request to Spotify) and [`src/storage.ts`](src/storage.ts) (what stays on your phone). The APKs on the Releases page come from this code: [`.github/workflows/release-apk.yml`](.github/workflows/release-apk.yml) builds them on GitHub's servers from each commit on `main`.
+
+## Features
+
+| Feature | What it does |
+|---|---|
+| Artist priority | Tracks by your chosen artists move to the top, in the order you pick. Everything else keeps its order below. |
+| Album sort | Keeps each album's tracks together, albums in the order they first appear. |
+| Group artists | Puts each artist's tracks side by side. |
+| Duplicates | Finds songs added more than once and removes the extra copies after you confirm. |
+| Remove by artist | Removes every track by the artists you pick, after you review the exact list. |
+| Saved orders and undo | Saves the order before each change. Undo right away, or restore a saved order later. |
+
+You always see a preview first. Nothing reaches Spotify until you tap **Apply**.
+
+## Install
+
+1. Open the [latest release](../../releases/latest) and download `zplyls.apk`.
+2. Open the file on your phone. Android may ask you to allow installs from your browser the first time.
+3. Open Zplyls and tap **Connect Spotify**.
+
+Zplyls isn't on Google Play. Every APK on the Releases page is signed with the same key, so a new version installs over the old one and keeps your saved orders.
+
+### Requirements
+
+- Android phone
+- A Spotify account on the app's allowlist (see below)
+- Playlists you own or collaborate on. Spotify doesn't let apps reorder anyone else's.
+
+### Spotify developer mode
+
+Zplyls runs as a Spotify app in development mode. Spotify's rules for that mode (2026): the app owner needs Spotify Premium, at most 5 allowlisted users can sign in, and each developer gets one development Client ID. An account that isn't on the allowlist gets `403` errors, and the app shows them as such.
+
+To run your own copy, open the [Spotify developer dashboard](https://developer.spotify.com/dashboard), create an app and set:
 
 | Setting | Value |
 |---|---|
 | APIs used | Web API |
 | Redirect URI | `zplyls://callback` (exact, no trailing slash) |
-| Android package (if asked) | `com.zplyls.app` |
-| User Management | Add the Spotify email of every account that will sign in (development mode allows up to 5 users) |
+| Android package | `com.zplyls.app` |
+| User Management | The Spotify email of every account that will sign in |
 
-Copy the **Client ID** (not the Client Secret) into `app.json` → `expo.extra.spotifyClientId`. The Client ID is public by design. The app uses PKCE, so it needs no Client Secret: never put the secret anywhere in this project.
+Put the **Client ID** in `app.json` under `expo.extra.spotifyClientId`. The Client ID is public by design. Zplyls signs in with PKCE, so it needs no Client Secret: never put one anywhere in this project.
 
-Development mode rules (Spotify, 2026): the app owner needs Spotify Premium, at most 5 allowlisted users, and one development Client ID per developer. Accounts not on the allowlist get `403` errors, which the app shows as such.
+## Privacy
 
-## Build an APK from your phone (no PC)
+- You sign in on Spotify's own page (OAuth with PKCE). Your password never reaches the app.
+- Access tokens sit in Android's encrypted secure storage.
+- Saved orders hold track IDs only and stay on your phone.
+- The app talks only to Spotify. It has no ads, analytics or other servers.
+- Permissions requested: `playlist-read-private`, `playlist-read-collaborative`, `playlist-modify-public`, `playlist-modify-private`.
 
-The APK is built in the cloud with EAS Build. You need a free Expo account (https://expo.dev/signup). The free plan includes a limited number of builds per month.
+## How changes reach Spotify
 
-On a phone you can run the commands from any terminal that has Node.js 20+, for example Termux (F-Droid), or from a cloud dev environment.
+### Sorting
 
-```sh
-npm install
-npx eas-cli@latest login
-npx eas-cli@latest init          # links the project to your Expo account, first time only
-npx eas-cli@latest build -p android --profile preview
-```
+- **Artist priority:** tracks by artist 1 come first, then artist 2, and so on, then everything else. Each group keeps its original order.
+- A track that credits several selected artists joins the group of the highest-priority one. It never gets duplicated.
+- Matching uses Spotify's artist IDs and ignores song titles. Local files have no artist ID, so they match by artist name (case-insensitive).
+- Duplicates, local files, podcast episodes and unavailable items stay in the playlist.
 
-When the build finishes, EAS prints a link and QR code. Open it on the phone, download the `.apk` and install it. You may need to allow "Install unknown apps" for your browser. The first build asks to generate an Android keystore: answer yes and EAS stores it for you.
+### Reordering
 
-Expo Go can't be used: Spotify must redirect to `zplyls://callback`, which only works in an installed build of this app.
+- Zplyls uses Spotify's reorder operation (`PUT /playlists/{id}/items` with `range_start`, `insert_before` and `range_length`). It moves existing entries and never removes or re-adds tracks, so date added, local files and duplicates survive. If a request fails part-way, the playlist stays complete but partly sorted.
+- It sends one request per run of tracks that needs moving, each with the `snapshot_id` from the previous one.
+- Before writing, it checks that the playlist hasn't changed since the preview. If someone edited it, Zplyls refuses and asks you to reload.
+- It saves the original order first and writes nothing if that save fails. It keeps the last 5 saved orders per playlist.
+- It waits out `429` responses, retries `5xx` and network errors with backoff, and refreshes an expired token once.
+- After applying, it re-reads the playlist and tells you whether the result matches.
 
-## Using it
+### Removing duplicates
 
-1. **Connect Spotify.** The app opens Spotify's sign-in page in the browser. Log in there and approve the permissions. Zplyls never sees your password.
-2. Pick a playlist you own or collaborate on (Spotify only lets apps read and reorder those).
-3. **Sort by artist**: tap artists to select them. The numbers are the priority, and ▲ ▼ change the order.
-4. **Preview**: compare Proposed and Original, then check the counts.
-5. **Apply changes**: shows progress, then the result. **Undo** puts the original order back.
+Spotify's remove endpoint deletes every copy of a song, not a single position. So Zplyls deletes each duplicated song and adds one copy back where the first copy was. The app tells you before you confirm:
 
-### Permissions requested
-`playlist-read-private`, `playlist-read-collaborative`, `playlist-modify-public`, `playlist-modify-private`.
+- The kept copy gets a new date added.
+- If adding it back fails, the app names the missing songs and offers **Re-add missing songs**.
+- It leaves duplicated local files alone, because the API can't add local files back.
 
-## How sorting works
+### Removing by artist
 
-- **Artist priority.** Tracks by artist 1 come first, then artist 2, …, then everything else. Order inside every group is the original order.
-- **Tracks with several selected artists** go to the group of the highest-priority selected artist they credit, wherever that artist appears in the track's credits. They are never duplicated.
-- Matching uses Spotify's artist metadata (artist IDs). Song titles are ignored. Local files have no artist ID, so they match by artist name (case-insensitive).
-- Duplicates are kept as separate entries. Local files, podcast episodes and unavailable items stay in the playlist.
-- **Sort by album**: albums appear in the order they first appear in the playlist, and track order within an album is kept. **Group by artist** works the same way using each track's first-listed artist.
+- A track goes when any of its credited artists is selected. Episodes match by show. Your Spotify library stays as it is; only the playlist changes.
+- Local files stay, and the screen says how many.
+- Requests go in batches of 100. If one fails, the app says how many tracks it removed.
+- **Undo** re-adds every removed copy at its original position, with a new date added.
 
-## How changes are applied (safety)
+## Building
 
-- Changes use Spotify's *reorder* operation (`PUT /playlists/{id}/items` with `range_start` / `insert_before` / `range_length`). It only moves existing entries and never removes or re-adds tracks, so date-added, local files and duplicates are preserved. If a request fails part-way, the playlist is complete but only partly sorted.
-- One request per contiguous run of tracks that needs moving. Each request passes the `snapshot_id` from the previous one.
-- Before writing, the app checks that the playlist's `snapshot_id` still matches the one from the preview. If someone edited the playlist, it refuses and asks you to reload.
-- The original order (track URIs only) is saved on the phone first. If that save fails, nothing is written. The app keeps the last 5 saved orders per playlist. You can restore them from the playlist screen when the playlist still has exactly the same items.
-- `429` responses wait for `Retry-After`. `5xx` and network errors back off and retry. An expired token is refreshed once.
-- After applying, the app re-reads the playlist and says whether the result matches.
+The GitHub workflow builds every APK, so you don't need a computer. Each push to `main` runs [`release-apk.yml`](.github/workflows/release-apk.yml): it runs `eas build --local` with the `preview` profile on GitHub's runner and publishes a release tagged `v<version>-build.<run>` with the APK attached. Pushes that only change Markdown files skip the build.
 
-## Removing duplicates
-
-**Check duplicates** on a playlist lists every song that appears more than once (same Spotify track), with the positions of each copy. **Remove extra copies** keeps the first copy where it is and drops the rest.
-
-Spotify's remove endpoint takes song URIs, not positions, so it deletes *every* copy of a song. Zplyls therefore deletes each duplicated song, then adds one copy back at the first copy's position. Consequences, stated before you confirm:
-
-- The kept copy gets a new "date added".
-- Between those two steps the song is briefly absent. If adding it back fails, the app says exactly which songs are missing and offers **Re-add missing songs**.
-- Duplicated local files are left alone, because the API can't add local files back.
-- The order before removal is saved on the phone first. The result is verified by re-reading the playlist.
-
-## Removing songs by artist
-
-**Remove by artist** on a playlist: pick one or more artists, review the exact tracks, confirm.
-
-- A track is removed when any of its credited artists is selected (an episode matches by its show). Every copy of a matching track goes. The playlist is changed, your Spotify library is not.
-- Local files are left alone (the API can't remove them), and the screen says how many.
-- The order before removal is saved on the phone first, and the playlist must be unchanged since it was loaded, or nothing is removed.
-- Requests go in batches of 100. If one fails part-way, the app says exactly how many were removed.
-- **Undo** re-adds every removed copy at its original position (they get a new "date added"). The result is verified by re-reading the playlist.
+The workflow needs one repository secret, `EXPO_TOKEN`: an access token from your Expo account (expo.dev → Account settings → Access tokens). Add it under Settings → Secrets and variables → Actions.
 
 ## Development
 
 ```sh
-npm test          # sorting, reorder planning, pagination and error handling (Node's built-in test runner)
+npm install
+npm test            # Node's built-in test runner
 npm run typecheck
+npm run lint
 npx expo-doctor
 ```
 
-Code layout:
+Expo Go can't run the app: Spotify redirects to `zplyls://callback`, which only an installed build of Zplyls can receive. For UI work without an account, set `EXPO_PUBLIC_FIXTURES=1` to use built-in sample data.
 
-- `src/app/`: screens (Expo Router)
-- `src/components/ui.tsx`: shared UI
-- `src/core/`: Spotify-independent normalization, sorting, reorder planning and execution, with tests
-- `src/spotify/`: auth (PKCE), the HTTP client (retries and refresh), playlist endpoints
-- `src/storage.ts`: SecureStore for tokens and AsyncStorage for saved orders
-- `src/session.ts`: shared screen state
+### Project layout
+
+| Path | Contents |
+|---|---|
+| `src/app/` | Screens (Expo Router) |
+| `src/components/` | Shared UI and motion |
+| `src/core/` | Sorting, reorder planning, dedupe and removal logic, with tests. No Spotify code. |
+| `src/spotify/` | PKCE sign-in, the HTTP client (retries, token refresh), playlist endpoints |
+| `src/storage.ts` | Secure token storage and saved orders |
+| `src/session.ts` | Shared screen state |
+
+Built with Expo SDK 58, React Native 0.88 and Reanimated 4.
+
+## Credits
+
+Display type: [Big Shoulders Display](https://fonts.google.com/specimen/Big+Shoulders+Display), SIL Open Font License (`assets/fonts/LICENSE.md`).
+
+Zplyls is an independent project. Spotify hasn't affiliated with or endorsed it. Spotify is a trademark of Spotify AB.
