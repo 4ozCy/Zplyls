@@ -184,14 +184,6 @@ export default function PlaylistDetails() {
               <Action delay={200} icon="album" title="By album" detail="Keep each album’s tracks together" disabled={empty} onPress={() => preview({ mode: 'album', priorities: [], label: 'Sorted by album' })} />
               <Action delay={260} icon="groups" title="Group artists" detail="Put each artist’s tracks side by side" disabled={empty} onPress={() => preview({ mode: 'groupArtist', priorities: [], label: 'Grouped by artist' })} />
               <Action
-                delay={300}
-                icon="shuffle"
-                title="Shuffle"
-                detail="Random order. Undo puts the old one back"
-                disabled={empty}
-                onPress={() => preview({ mode: 'shuffle', priorities: [], label: 'Shuffled' })}
-              />
-              <Action
                 delay={320}
                 icon="content-copy"
                 title="Duplicates"

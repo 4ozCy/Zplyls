@@ -14,7 +14,7 @@ export const request: Request = FIXTURES
     require('./dev/fixtures.ts').fixtureRequest
   : createClient({ getToken: getAccessToken, refresh: refreshToken });
 
-export type SortMode = 'artist' | 'album' | 'groupArtist' | 'shuffle' | 'restore';
+export type SortMode = 'artist' | 'album' | 'groupArtist' | 'restore';
 export type Plan = { mode: SortMode; priorities: { key: string; name: string }[]; savedUris?: (string | null)[]; label: string };
 
 type State = {

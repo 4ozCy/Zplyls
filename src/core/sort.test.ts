@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalizeItem } from './normalize.ts';
 import { applyMove, planMoves } from './plan.ts';
-import { artistsIn, groupByArtist, restoreOrder, shuffle, sortByAlbum, sortByArtistPriority } from './sort.ts';
+import { artistsIn, groupByArtist, restoreOrder, sortByAlbum, sortByArtistPriority } from './sort.ts';
 import type { Entry } from './types.ts';
 
 // Fixture builder: "Artist - Title", featured artists joined with " & ".
@@ -133,14 +133,4 @@ test('normalize: local files group by artist name, episodes by show', () => {
   const ep = normalizeItem({ item: { type: 'episode', uri: 'spotify:episode:1', name: 'Ep', show: { id: 's', name: 'Pod' } } }, 2);
   assert.equal(ep.kind, 'episode');
   assert.equal(ep.artists[0].name, 'Pod');
-});
-
-test('shuffle keeps every track exactly once', () => {
-  const list = [e(0, 'A', '1'), e(1, 'B', '2'), e(2, 'C', '3'), e(3, 'D', '4'), e(4, 'E', '5')];
-  let seed = 7;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const out = shuffle(list, rand);
-  assert.deepEqual(names(out).slice().sort(), names(list).slice().sort());
-  assert.notDeepEqual(names(out), names(list));
-  assert.deepEqual(names(list), ['1', '2', '3', '4', '5'], 'input is not mutated');
 });
