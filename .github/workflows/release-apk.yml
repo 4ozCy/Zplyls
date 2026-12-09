@@ -1,0 +1,53 @@
+# Every push to main (a merge included) builds the Android APK and publishes it as a GitHub Release.
+# The build runs on GitHub's machine with `eas build --local`, so it uses the app's Expo keystore
+# and costs no EAS cloud builds. Needs one repository secret: EXPO_TOKEN (an Expo access token).
+name: Release APK
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      - name: Build APK
+        run: eas build --platform android --profile preview --local --non-interactive --output zplyls.apk
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./app.json').expo.version")
+          tag="v${version}-build.${{ github.run_number }}"
+          gh release create "$tag" zplyls.apk \
+            --target "${{ github.sha }}" \
+            --title "Zplyls ${version} (build ${{ github.run_number }})" \
+            --notes "Built from ${GITHUB_SHA::7}: $(git log -1 --pretty=%s)"
