@@ -6,7 +6,7 @@ An Android app that puts your Spotify playlists in order. Pick the artists you w
 
 ## Website
 
-**https://4ozcy.github.io/zplyls-site/**
+**https://zplyls.vercel.app**
 
 The site shows what the app does, lets you try a sort on an example playlist, and links the latest APK.
 
