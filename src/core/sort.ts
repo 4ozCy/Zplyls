@@ -1,5 +1,15 @@
 import type { Entry } from './types.ts';
 
+/** Random order (Fisher–Yates). `rand` returns [0, 1); tests pass a seeded one. */
+export function shuffle(entries: Entry[], rand: () => number = Math.random): Entry[] {
+  const out = [...entries];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 /** Stable sort by group number; ties keep their current relative order. */
 function stableGroup(entries: Entry[], groupOf: (e: Entry) => number): Entry[] {
   return entries

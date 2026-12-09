@@ -5,7 +5,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Message, Segmented, Stat, TrackRow, text, footer } from '../../../components/ui.tsx';
 import { planMoves } from '../../../core/plan.ts';
-import { groupByArtist, priorityGroupOf, restoreOrder, sortByAlbum, sortByArtistPriority } from '../../../core/sort.ts';
+import { groupByArtist, priorityGroupOf, restoreOrder, shuffle, sortByAlbum, sortByArtistPriority } from '../../../core/sort.ts';
 import type { Entry } from '../../../core/types.ts';
 import { SortStrip } from '../../../components/vfx.tsx';
 import { enterUp } from '../../../motion.ts';
@@ -21,6 +21,8 @@ function targetFor(plan: Plan, entries: Entry[]): { target: Entry[] } | { error:
       return { target: sortByAlbum(entries) };
     case 'groupArtist':
       return { target: groupByArtist(entries) };
+    case 'shuffle':
+      return { target: shuffle(entries) };
     case 'restore':
       return restoreOrder(entries, plan.savedUris ?? []);
   }
